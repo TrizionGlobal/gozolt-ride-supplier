@@ -60,99 +60,7 @@ export interface MenuCategory {
 }
 
 export default function RestaurantCategoriesPage() {
-  const [categories, setCategories] = useState<MenuCategory[]>([
-    {
-      id: 'cat-biryani',
-      name: 'Biryani & Rice',
-      slug: 'biryani-rice',
-      description: 'Slow-cooked royal dum biryanis, aromatic basmati rice bowls, and traditional rich accompaniments.',
-      imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=400&q=80',
-      displayOrder: 1,
-      itemCount: 4,
-      status: 'ACTIVE',
-    },
-    {
-      id: 'cat-1',
-      name: 'Pizza',
-      slug: 'pizza',
-      description: 'Artisan hand-stretched woodfired pizzas with sourdough crust and San Marzano sauce.',
-      imageUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=400&q=80',
-      displayOrder: 1,
-      itemCount: 16,
-      status: 'ACTIVE',
-    },
-    {
-      id: 'cat-2',
-      name: 'Pasta',
-      slug: 'pasta',
-      description: 'Handcrafted bronze-die fresh durum pasta, stuffed ravioli, and slow-simmered sauces.',
-      imageUrl: 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?w=400&q=80',
-      displayOrder: 2,
-      itemCount: 12,
-      status: 'ACTIVE',
-    },
-    {
-      id: 'cat-3',
-      name: 'Burgers',
-      slug: 'burgers',
-      description: 'Gourmet smashed prime Angus beef patties, potato brioche buns, and house truffle sauces.',
-      imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80',
-      displayOrder: 3,
-      itemCount: 9,
-      status: 'ACTIVE',
-    },
-    {
-      id: 'cat-4',
-      name: 'Starters',
-      slug: 'starters',
-      description: 'Authentic antipasti, crispy calamari fritti, and creamy Puglia burrata bruschetta.',
-      imageUrl: 'https://images.unsplash.com/photo-1541544741938-0af808871cc0?w=400&q=80',
-      displayOrder: 4,
-      itemCount: 14,
-      status: 'ACTIVE',
-    },
-    {
-      id: 'cat-5',
-      name: 'Main Course',
-      slug: 'main-course',
-      description: 'Premium grilled aged cuts, wild Mediterranean sea bass, and creamy Carnaroli risotto.',
-      imageUrl: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400&q=80',
-      displayOrder: 5,
-      itemCount: 11,
-      status: 'ACTIVE',
-    },
-    {
-      id: 'cat-6',
-      name: 'Desserts',
-      slug: 'desserts',
-      description: 'Signature espresso tiramisu, crispy Sicilian pistachio cannoli, and vanilla panna cotta.',
-      imageUrl: 'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?w=400&q=80',
-      displayOrder: 6,
-      itemCount: 8,
-      status: 'ACTIVE',
-    },
-    {
-      id: 'cat-7',
-      name: 'Beverages',
-      slug: 'beverages',
-      description: 'Italian artisanal sodas, mineral waters, European craft beers, and DOC wines.',
-      imageUrl: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=400&q=80',
-      displayOrder: 7,
-      itemCount: 22,
-      status: 'ACTIVE',
-    },
-    {
-      id: 'cat-8',
-      name: 'Salads',
-      slug: 'salads',
-      description: 'Organic greens, heirloom tomatoes, burrata bowls, and cold-pressed olive oil dressings.',
-      imageUrl: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=80',
-      displayOrder: 8,
-      itemCount: 7,
-      status: 'ACTIVE',
-    },
-  ]);
-
+  const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   // Load from backend on mount
@@ -161,7 +69,7 @@ export default function RestaurantCategoriesPage() {
       try {
         setIsLoading(true);
         const res = await foodGrocerySupplierService.getMenu();
-        if (res && res.categories && res.categories.length > 0) {
+        if (res && res.categories) {
           setCategories(
             res.categories.map((c) => ({
               id: c.id,
@@ -176,7 +84,7 @@ export default function RestaurantCategoriesPage() {
           );
         }
       } catch (err) {
-        console.warn('Backend categories sync fallback (using initialized cache):', err);
+        console.warn('Backend categories sync fallback:', err);
       } finally {
         setIsLoading(false);
       }
@@ -543,9 +451,19 @@ export default function RestaurantCategoriesPage() {
       </div>
 
       {/* ──────────────────────────────────────────────────────────────────────────
-          CATEGORIES LISTING (CARDS VIEW)
+          CATEGORIES LISTING (CARDS VIEW) / EMPTY STATE
           ────────────────────────────────────────────────────────────────────────── */}
-      {viewMode === 'grid' && (
+      {filteredCategories.length === 0 ? (
+        <div className="rounded-2xl border border-white/10 bg-[#121214] p-12 text-center text-[#71717A]">
+          <FolderPlus className="mx-auto h-12 w-12 text-[#27272A] mb-3" />
+          <p className="text-base font-bold text-white">No categories found</p>
+          <p className="text-xs text-[#A1A1AA] mt-1 max-w-sm mx-auto">
+            Try adjusting your search query or click &ldquo;+ Add Category&rdquo; to create your first restaurant menu section.
+          </p>
+        </div>
+      ) : (
+        <>
+          {viewMode === 'grid' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {filteredCategories.map((cat) => (
             <div
@@ -793,6 +711,8 @@ export default function RestaurantCategoriesPage() {
           </div>
         </div>
       )}
+    </>
+  )}
 
       {/* ──────────────────────────────────────────────────────────────────────────
           VIEW CATEGORY DETAILS MODAL

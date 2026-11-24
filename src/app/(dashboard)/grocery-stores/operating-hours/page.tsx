@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Clock,
   Save,
@@ -91,6 +91,27 @@ export default function GroceryOperatingHoursPage() {
   const [snoozeDuration, setSnoozeDuration] = useState('45m');
   const [isSnoozeModalOpen, setIsSnoozeModalOpen] = useState(false);
 
+  useEffect(() => {
+    async function loadHoursAndStatus() {
+      try {
+        const res = await foodGrocerySupplierService.getProfile();
+        if (res?.business) {
+          if (res.business.status === 'BUSY' || res.business.status === 'CLOSED') {
+            setIsSnoozed(true);
+          } else {
+            setIsSnoozed(false);
+          }
+          if (res.business.operatingHours && Array.isArray(res.business.operatingHours) && res.business.operatingHours.length > 0) {
+            setSchedule(res.business.operatingHours);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load profile status for supermarket operating hours:', err);
+      }
+    }
+    loadHoursAndStatus();
+  }, []);
+
   const toggleDayOpen = (dayName: string) => {
     setSchedule((prev) =>
       prev.map((d) => {
@@ -159,51 +180,13 @@ export default function GroceryOperatingHoursPage() {
     );
   };
 
-  const applyPreset = (presetType: 'ALL_WEEK' | 'WEEKDAYS_WEEKENDS' | 'CONTINUOUS_247') => {
-    if (presetType === 'ALL_WEEK') {
-      setSchedule(
-        schedule.map((d) => ({
-          ...d,
-          isOpen: true,
-          shifts: [{ id: `${d.day}-1`, openTime: '07:30', closeTime: '21:30', shiftLabel: 'Supermarket Hours' }],
-        }))
-      );
-      toast.success('Applied "All Week Supermarket (07:30 – 21:30)"');
-    } else if (presetType === 'WEEKDAYS_WEEKENDS') {
-      setSchedule(
-        schedule.map((d) => {
-          const isWeekend = d.day === 'Saturday' || d.day === 'Sunday';
-          return {
-            ...d,
-            isOpen: true,
-            shifts: [
-              {
-                id: `${d.day}-1`,
-                openTime: isWeekend ? '08:30' : '07:30',
-                closeTime: isWeekend ? '22:30' : '21:30',
-                shiftLabel: isWeekend ? 'Weekend Trading' : 'Weekday Trading',
-              },
-            ],
-          };
-        })
-      );
-      toast.success('Applied "Standard Weekday & Weekend Hours"');
-    } else if (presetType === 'CONTINUOUS_247') {
-      setSchedule(
-        schedule.map((d) => ({
-          ...d,
-          isOpen: true,
-          shifts: [{ id: `${d.day}-247`, openTime: '00:00', closeTime: '23:59', shiftLabel: '24/7 Continuous' }],
-        }))
-      );
-      toast.success('Applied "24/7 Supermarket Operations"');
-    }
-  };
-
   const handleSaveHours = async () => {
     setIsSaving(true);
     try {
-      await foodGrocerySupplierService.updateProfile({ operatingHours: schedule });
+      await foodGrocerySupplierService.updateProfile({
+        status: isSnoozed ? 'BUSY' : 'OPEN',
+        operatingHours: schedule,
+      });
       toast.success('Operating Hours Saved & Synced', {
         description: 'Customer app ordering schedule updated across the GOZOLT network.',
       });
@@ -216,16 +199,26 @@ export default function GroceryOperatingHoursPage() {
     }
   };
 
-  const handleApplySnooze = () => {
+  const handleApplySnooze = async () => {
     setIsSnoozed(true);
     setIsSnoozeModalOpen(false);
+    try {
+      await foodGrocerySupplierService.updateProfile({ status: 'BUSY' });
+    } catch (err) {
+      console.error(err);
+    }
     toast.warning(`Store Orders Paused for ${snoozeDuration}`, {
       description: 'Your supermarket is marked as temporarily busy for restocking.',
     });
   };
 
-  const handleResumeOrders = () => {
+  const handleResumeOrders = async () => {
     setIsSnoozed(false);
+    try {
+      await foodGrocerySupplierService.updateProfile({ status: 'OPEN' });
+    } catch (err) {
+      console.error(err);
+    }
     toast.success('Store Orders Resumed', {
       description: 'Shoppers can place mobile delivery orders immediately.',
     });
@@ -300,130 +293,137 @@ export default function GroceryOperatingHoursPage() {
       </div>
 
       {/* ──────────────────────────────────────────────────────────────────────────
-          PRESET BUTTONS
+          WEEKLY SCHEDULE TABLE (FULL SCREEN WIDTH, PROPERLY ALIGNED COLUMNS)
+          Allows Open/Close toggle and editable timings for every day
           ────────────────────────────────────────────────────────────────────────── */}
-      <div className="rounded-2xl border border-white/10 bg-[#121214] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
-        <div>
-          <p className="text-xs font-bold text-white uppercase tracking-wider">Quick Shift Presets</p>
-          <p className="text-[11px] text-[#A1A1AA] mt-0.5">
-            Apply common retail operating schedules with a single click
-          </p>
+      <div className="rounded-2xl border border-white/10 bg-[#121214] overflow-hidden shadow-xl">
+        <div className="p-4 sm:p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-[#FCD223]" />
+              Supermarket Weekly Schedule (7 Days)
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Set exact store opening and closing hours. Toggle days open or closed with 1-click.
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => applyPreset('ALL_WEEK')}
-            className="rounded-xl border-white/10 bg-[#18181B] text-white hover:bg-white/10 text-xs"
-          >
-            All Week (07:30–21:30)
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => applyPreset('WEEKDAYS_WEEKENDS')}
-            className="rounded-xl border-white/10 bg-[#18181B] text-white hover:bg-white/10 text-xs"
-          >
-            Weekday / Weekend Split
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => applyPreset('CONTINUOUS_247')}
-            className="rounded-xl border-white/10 bg-[#18181B] text-white hover:bg-white/10 text-xs"
-          >
-            24/7 Supermarket
-          </Button>
+        {/* Structured Table Header for Alignment */}
+        <div className="hidden lg:grid lg:grid-cols-[240px_1fr_160px] items-center px-6 py-3 border-b border-white/10 bg-white/[0.02] text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
+          <div>Day & Status</div>
+          <div>Operating Shifts</div>
+          <div className="text-right">Actions</div>
         </div>
-      </div>
 
-      {/* ──────────────────────────────────────────────────────────────────────────
-          WEEKLY SCHEDULE CARDS (MONDAY TO SUNDAY)
-          ────────────────────────────────────────────────────────────────────────── */}
-      <div className="space-y-3">
-        {schedule.map((daySchedule) => (
-          <div
-            key={daySchedule.day}
-            className={cn(
-              'rounded-2xl border bg-[#121214] p-5 shadow-lg transition-all',
-              daySchedule.isOpen ? 'border-white/10' : 'border-white/5 opacity-60 bg-[#0d0d0f]'
-            )}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              {/* Day title & Open toggle */}
-              <div className="flex items-center gap-3">
+        <div className="divide-y divide-white/5">
+          {schedule.map((daySchedule) => (
+            <div
+              key={daySchedule.day}
+              className={cn(
+                'p-4 sm:p-5 flex flex-col lg:grid lg:grid-cols-[240px_1fr_160px] lg:items-center gap-4 transition-colors',
+                daySchedule.isOpen ? 'hover:bg-white/[0.02]' : 'bg-black/30'
+              )}
+            >
+              {/* Left Column: Open/Close Switch & Day Name */}
+              <div className="flex items-center gap-3.5">
                 <button
                   type="button"
                   onClick={() => toggleDayOpen(daySchedule.day)}
                   className={cn(
-                    'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
+                    'relative inline-flex h-7 w-13 items-center rounded-full transition-colors cursor-pointer shrink-0',
                     daySchedule.isOpen ? 'bg-[#FCD223]' : 'bg-zinc-700'
                   )}
+                  title={daySchedule.isOpen ? `Click to mark ${daySchedule.day} Closed` : `Click to mark ${daySchedule.day} Open`}
                 >
                   <span
                     className={cn(
-                      'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-black shadow-lg ring-0 transition duration-200 ease-in-out',
-                      daySchedule.isOpen ? 'translate-x-5' : 'translate-x-0 bg-white'
+                      'inline-block h-5 w-5 transform rounded-full bg-black transition-transform font-bold text-[9px] flex items-center justify-center text-white',
+                      daySchedule.isOpen ? 'translate-x-7' : 'translate-x-1'
                     )}
-                  />
+                  >
+                    {daySchedule.isOpen ? 'ON' : 'OFF'}
+                  </span>
                 </button>
 
                 <div>
-                  <h3 className="text-base font-bold text-white">{daySchedule.day}</h3>
-                  <p className="text-[11px] text-[#A1A1AA]">
-                    {daySchedule.isOpen ? 'Open & accepting mobile orders' : 'Closed all day'}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={cn(
+                        'text-sm font-bold transition-colors',
+                        daySchedule.isOpen ? 'text-white' : 'text-zinc-500 line-through'
+                      )}
+                    >
+                      {daySchedule.day}
+                    </span>
+                    <Badge
+                      className={cn(
+                        'text-[10px] font-bold px-1.5 py-0 border',
+                        daySchedule.isOpen
+                          ? 'border-[#FCD223]/30 bg-[#FCD223]/10 text-[#FCD223]'
+                          : 'border-zinc-700 bg-zinc-800 text-zinc-500'
+                      )}
+                    >
+                      {daySchedule.isOpen ? 'OPEN' : 'CLOSED'}
+                    </Badge>
+                  </div>
+                  <span className="text-[11px] text-zinc-500">
+                    {daySchedule.isOpen
+                      ? `${daySchedule.shifts.length} active shift${daySchedule.shifts.length > 1 ? 's' : ''}`
+                      : 'Closed all day'}
+                  </span>
                 </div>
               </div>
 
-              {/* Shifts */}
+              {/* Middle Column: Operating Shifts */}
               {daySchedule.isOpen ? (
-                <div className="flex-1 max-w-xl space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-wrap">
                   {daySchedule.shifts.map((shift, idx) => (
                     <div
                       key={shift.id}
-                      className="flex flex-wrap items-center gap-2 p-2 rounded-xl bg-[#18181B] border border-white/5"
+                      className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#0E0E10] px-3 py-1.5 shadow-sm"
                     >
-                      <Clock className="h-4 w-4 text-[#FCD223] shrink-0" />
+                      {daySchedule.shifts.length > 1 && (
+                        <span className="text-[10px] font-bold text-[#FCD223] uppercase tracking-wide mr-1">
+                          Shift {idx + 1}
+                        </span>
+                      )}
 
-                      <div className="flex items-center gap-1.5 text-xs">
-                        <Input
+                      {/* Open Time */}
+                      <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#18181B] px-2 py-1">
+                        <span className="text-[11px] font-semibold text-zinc-400">Open:</span>
+                        <input
                           type="time"
                           value={shift.openTime}
                           onChange={(e) =>
                             updateShiftTime(daySchedule.day, shift.id, 'openTime', e.target.value)
                           }
-                          className="w-24 h-8 bg-[#121214] border-white/10 text-white font-mono text-xs rounded-lg"
+                          className="bg-transparent text-xs font-mono font-bold text-white focus:outline-none cursor-pointer"
                         />
-                        <span className="text-[#A1A1AA]">to</span>
-                        <Input
+                      </div>
+
+                      <span className="text-zinc-500 text-xs font-medium">to</span>
+
+                      {/* Close Time */}
+                      <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#18181B] px-2 py-1">
+                        <span className="text-[11px] font-semibold text-zinc-400">Close:</span>
+                        <input
                           type="time"
                           value={shift.closeTime}
                           onChange={(e) =>
                             updateShiftTime(daySchedule.day, shift.id, 'closeTime', e.target.value)
                           }
-                          className="w-24 h-8 bg-[#121214] border-white/10 text-white font-mono text-xs rounded-lg"
+                          className="bg-transparent text-xs font-mono font-bold text-white focus:outline-none cursor-pointer"
                         />
                       </div>
 
-                      <Input
-                        type="text"
-                        value={shift.shiftLabel || ''}
-                        onChange={(e) =>
-                          updateShiftTime(daySchedule.day, shift.id, 'shiftLabel', e.target.value)
-                        }
-                        maxLength={25}
-                        placeholder="Enter Shift Label"
-                        className="flex-1 min-w-[120px] h-8 bg-[#121214] border-white/10 text-white text-xs rounded-lg"
-                      />
-
+                      {/* Delete Shift Button if multiple */}
                       {daySchedule.shifts.length > 1 && (
                         <button
+                          type="button"
                           onClick={() => removeShift(daySchedule.day, shift.id)}
-                          className="p-1 rounded text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors"
+                          className="p-1 ml-1 text-zinc-500 hover:text-red-400 transition-colors"
+                          title="Remove shift"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -432,26 +432,31 @@ export default function GroceryOperatingHoursPage() {
                   ))}
                 </div>
               ) : (
-                <span className="text-xs font-semibold text-zinc-500 italic">
-                  Store closed on {daySchedule.day}
-                </span>
+                <div className="text-xs text-zinc-500 italic py-1">
+                  Supermarket closed for orders all day.
+                </div>
               )}
 
-              {/* Add Shift Button */}
-              {daySchedule.isOpen && daySchedule.shifts.length < 3 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => addShift(daySchedule.day)}
-                  className="rounded-xl border-white/10 bg-[#18181B] text-white hover:bg-white/10 text-xs shrink-0 self-start sm:self-center"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-1" />
-                  Split Shift
-                </Button>
-              )}
+              {/* Right Column: Actions (Strictly Aligned) */}
+              <div className="flex lg:justify-end items-center">
+                {daySchedule.isOpen && daySchedule.shifts.length < 3 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => addShift(daySchedule.day)}
+                    className="border-dashed border-white/15 bg-white/5 text-[11px] text-zinc-300 hover:text-white h-8 whitespace-nowrap"
+                    title="Add split market shift"
+                  >
+                    <Plus className="mr-1 h-3 w-3 text-[#FCD223]" /> Add Split Shift
+                  </Button>
+                ) : (
+                  <span className="text-xs text-zinc-600 hidden lg:inline">—</span>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {/* ──────────────────────────────────────────────────────────────────────────

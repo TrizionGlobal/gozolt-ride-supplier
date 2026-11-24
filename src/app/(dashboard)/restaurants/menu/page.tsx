@@ -109,231 +109,14 @@ export interface FoodItem {
 }
 
 export default function RestaurantFoodItemsPage() {
-  const [categories, setCategories] = useState<SupplierCategory[]>([
-    { id: 'cat-biryani', name: 'Biryani & Rice', slug: 'biryani-rice', description: 'Royal dum biryanis and basmati rice', imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=400&q=80', displayOrder: 1, isActive: true, status: 'ACTIVE', itemCount: 4 },
-    { id: 'cat-1', name: 'Pizza', slug: 'pizza', description: 'Woodfired artisan pizzas', imageUrl: '', displayOrder: 2, isActive: true, status: 'ACTIVE', itemCount: 3 },
-    { id: 'cat-2', name: 'Pasta', slug: 'pasta', description: 'Fresh durum pasta', imageUrl: '', displayOrder: 2, isActive: true, status: 'ACTIVE', itemCount: 2 },
-    { id: 'cat-3', name: 'Burgers', slug: 'burgers', description: 'Smashed prime Angus', imageUrl: '', displayOrder: 3, isActive: true, status: 'ACTIVE', itemCount: 1 },
-    { id: 'cat-4', name: 'Starters', slug: 'starters', description: 'Authentic antipasti', imageUrl: '', displayOrder: 4, isActive: true, status: 'ACTIVE', itemCount: 1 },
-    { id: 'cat-5', name: 'Main Course', slug: 'main-course', description: 'Signature cuts & fish', imageUrl: '', displayOrder: 5, isActive: true, status: 'ACTIVE', itemCount: 1 },
-    { id: 'cat-6', name: 'Desserts', slug: 'desserts', description: 'Traditional Italian sweets', imageUrl: '', displayOrder: 6, isActive: true, status: 'ACTIVE', itemCount: 1 },
-    { id: 'cat-7', name: 'Beverages', slug: 'beverages', description: 'Craft drinks & DOC wines', imageUrl: '', displayOrder: 7, isActive: true, status: 'ACTIVE', itemCount: 0 },
-    { id: 'cat-8', name: 'Salads', slug: 'salads', description: 'Fresh organic greens', imageUrl: '', displayOrder: 8, isActive: true, status: 'ACTIVE', itemCount: 1 },
-  ]);
+  const [categories, setCategories] = useState<SupplierCategory[]>([]);
 
   const [isMenuPublished, setIsMenuPublished] = useState(true);
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
   const [publishChecking, setPublishChecking] = useState(false);
 
-  // Pre-populated Food Items Catalog with complete relationships
-  const [items, setItems] = useState<FoodItem[]>([
-    {
-      id: 'dish-biryani',
-      name: 'Royal Hyderabadi Chicken Dum Biryani',
-      sku: 'SKU-BRY-001',
-      category: 'Biryani & Rice',
-      categoryId: 'cat-biryani',
-      categorySlug: 'biryani-rice',
-      description: 'Fragrant long-grain aged basmati rice slow-cooked on dum with saffron, marinated chicken, caramelised onions, mint and royal spices.',
-      images: ['https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&q=80'],
-      prepTime: '20-25 min',
-      pricingMode: 'VARIANT_BASED',
-      basePrice: 8.50,
-      vatRate: 18,
-      discountPrice: null,
-      isVegetarian: false,
-      isVegan: false,
-      isHalal: true,
-      isSpicy: true,
-      spicyLevel: 'Medium',
-      calories: '750 kcal',
-      servingSize: '1-4 Persons (based on variant)',
-      hasVariants: true,
-      hasAddons: true,
-      isCustomizable: true,
-      addonGroups: ['Biryani Accompaniments', 'Extra Pieces', 'Desserts'],
-      variants: [
-        { id: 'v-bry-1', name: 'Single / Regular Pack', variantSize: 'Small', sku: 'SKU-BRY-VAR-REG', price: 8.5, portionSpec: 'Serves 1 • 450g • 1 Succulent Chicken Piece + 1 Boiled Egg', displayOrder: 1, isAvailable: true },
-        { id: 'v-bry-2', name: 'Medium / Couple Pack', variantSize: 'Medium', sku: 'SKU-BRY-VAR-MED', price: 14.5, portionSpec: 'Serves 2 • 850g • 2 Chicken Pieces + 2 Boiled Eggs + Extra Salan', displayOrder: 2, isAvailable: true },
-        { id: 'v-bry-3', name: 'Large / Family Pack', variantSize: 'Large', sku: 'SKU-BRY-VAR-LRG', price: 22.0, portionSpec: 'Serves 3-4 • 1.5kg • 4 Chicken Pieces + 3 Boiled Eggs + Double Raita & Salan', displayOrder: 3, isAvailable: true },
-        { id: 'v-bry-4', name: 'Jumbo / Handi Feast', variantSize: 'Family Size', sku: 'SKU-BRY-VAR-JMB', price: 34.0, portionSpec: 'Serves 6-8 • 2.6kg • 7 Chicken Pieces + 5 Boiled Eggs + Clay Handi Pot', displayOrder: 4, isAvailable: true },
-      ],
-      hasMandatoryOptions: true,
-      hasOptionalOptions: true,
-      isAvailable: true,
-      status: 'ACTIVE',
-      scheduledAvailability: 'Always Available',
-    },
-    {
-      id: 'dish-1',
-      name: 'Truffle Mushroom Tagliolini',
-      sku: 'SKU-PST-001',
-      category: 'Pasta',
-      categoryId: 'cat-2',
-      categorySlug: 'pasta',
-      description: 'Handcrafted fresh durum egg tagliolini tossed with sautéed Porcini mushrooms, black summer truffle carpaccio, and cold-extracted aged truffle emulsion.',
-      images: ['https://images.unsplash.com/photo-1551183053-bf91a1d81141?w=600&q=80'],
-      prepTime: '14 min',
-      pricingMode: 'FIXED',
-      basePrice: 15.68,
-      vatRate: 18,
-      discountPrice: null,
-      isVegetarian: true,
-      isVegan: false,
-      isHalal: false,
-      isSpicy: false,
-      calories: '680 kcal',
-      servingSize: '320g portion',
-      hasVariants: true,
-      hasAddons: true,
-      isCustomizable: true,
-      addonGroups: ['Truffle Butter & Shavings', 'Pasta Modifiers'],
-      variants: [
-        { id: 'v-1', name: 'Regular Portion', variantSize: 'Regular', sku: 'SKU-PST-001-REG', price: 15.68, portionSpec: '320g pasta portion', isAvailable: true, isActive: true },
-        { id: 'v-2', name: 'Large Portion (1.5x)', variantSize: 'Large', sku: 'SKU-PST-001-LG', price: 19.50, portionSpec: '480g hearty portion', isAvailable: true, isActive: true },
-      ],
-      hasMandatoryOptions: false,
-      hasOptionalOptions: true,
-      isAvailable: true,
-      status: 'ACTIVE',
-      scheduledAvailability: 'All Day (10:00 - 23:00)',
-    },
-    {
-      id: 'dish-2',
-      name: 'Woodfired Pizza Diavola',
-      sku: 'SKU-PIZ-002',
-      category: 'Pizza',
-      categoryId: 'cat-1',
-      categorySlug: 'pizza',
-      description: '48-hour fermented sourdough crust, San Marzano D.O.P. tomato sauce, Fior di Latte mozzarella, spicy Calabrian spianata salami, and hot honey drizzle.',
-      images: ['https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&q=80'],
-      prepTime: '11 min',
-      pricingMode: 'VARIANT_BASED',
-      basePrice: 0,
-      vatRate: 18,
-      discountPrice: null,
-      isVegetarian: false,
-      isVegan: false,
-      isHalal: false,
-      isSpicy: true,
-      spicyLevel: 'Hot',
-      calories: '890 kcal',
-      servingSize: '12-inch pizza',
-      hasVariants: true,
-      hasAddons: true,
-      isCustomizable: true,
-      addonGroups: ['Pizza Crust Styles', 'Extra Toppings'],
-      variants: [
-        { id: 'v-piz-sm', name: 'Small Pizza (10-inch)', variantSize: 'Small', sku: 'SKU-PIZ-002-SM', price: 10.00, portionSpec: '10-inch (6 slices)', isAvailable: true, isActive: true },
-        { id: 'v-piz-md', name: 'Medium Pizza (12-inch)', variantSize: 'Medium', sku: 'SKU-PIZ-002-MD', price: 13.50, portionSpec: '12-inch (8 slices)', isAvailable: true, isActive: true },
-        { id: 'v-piz-lg', name: 'Large Pizza (16-inch)', variantSize: 'Large', sku: 'SKU-PIZ-002-LG', price: 16.50, portionSpec: '16-inch (12 slices)', isAvailable: true, isActive: true },
-      ],
-      hasMandatoryOptions: true,
-      hasOptionalOptions: true,
-      isAvailable: true,
-      status: 'ACTIVE',
-      scheduledAvailability: 'All Day (10:00 - 23:00)',
-    },
-    {
-      id: 'dish-3',
-      name: 'Pizza Margherita D.O.P.',
-      sku: 'SKU-PIZ-003',
-      category: 'Pizza',
-      categoryId: 'cat-1',
-      categorySlug: 'pizza',
-      description: 'The authentic Neapolitan classic: certified San Marzano D.O.P. tomatoes, fresh Buffalo Mozzarella di Campana, extra virgin olive oil, and fresh basil.',
-      images: ['https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=600&q=80'],
-      prepTime: '10 min',
-      pricingMode: 'FIXED',
-      basePrice: 9.32,
-      vatRate: 18,
-      discountPrice: null,
-      isVegetarian: true,
-      isVegan: false,
-      isHalal: false,
-      isSpicy: false,
-      calories: '760 kcal',
-      servingSize: '12-inch pizza (380g)',
-      hasVariants: true,
-      hasAddons: true,
-      isCustomizable: true,
-      addonGroups: ['Pizza Crust Styles', 'Extra Cheese Options'],
-      variants: [
-        { id: 'v-mar-1', name: 'Personal (10-inch)', variantSize: 'Small', sku: 'SKU-PIZ-003-SM', price: 8.50, portionSpec: '10-inch', isAvailable: true, isActive: true },
-        { id: 'v-mar-2', name: 'Classic (12-inch)', variantSize: 'Medium', sku: 'SKU-PIZ-003-MD', price: 11.00, portionSpec: '12-inch', isAvailable: true, isActive: true },
-      ],
-      hasMandatoryOptions: false,
-      hasOptionalOptions: true,
-      isAvailable: true,
-      status: 'ACTIVE',
-      scheduledAvailability: 'All Day (10:00 - 23:00)',
-    },
-    {
-      id: 'dish-4',
-      name: 'The Gozolt Prime Angus Smashed Burger',
-      sku: 'SKU-BGR-004',
-      category: 'Burgers',
-      categoryId: 'cat-3',
-      categorySlug: 'burgers',
-      description: 'Double 150g smashed prime Irish Angus patties, double American melted cheese, house dill pickles, caramelized shallots, and secret smoky sauce in a brioche bun.',
-      images: ['https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&q=80'],
-      prepTime: '12 min',
-      pricingMode: 'FIXED',
-      basePrice: 13.98,
-      vatRate: 18,
-      discountPrice: null,
-      isVegetarian: false,
-      isVegan: false,
-      isHalal: true,
-      isSpicy: false,
-      calories: '920 kcal',
-      servingSize: 'Double patty (420g)',
-      hasVariants: true,
-      hasAddons: true,
-      isCustomizable: true,
-      addonGroups: ['Burger Temperature', 'Additional Patties & Bacon'],
-      variants: [
-        { id: 'v-bgr-1', name: 'Single Patty (150g)', variantSize: 'Small', sku: 'SKU-BGR-004-SM', price: 13.98, portionSpec: 'Single 150g patty', isAvailable: true, isActive: true },
-        { id: 'v-bgr-2', name: 'Double Monster (300g)', variantSize: 'Large', sku: 'SKU-BGR-004-LG', price: 17.50, portionSpec: 'Double 300g patty', isAvailable: true, isActive: true },
-      ],
-      hasMandatoryOptions: true,
-      hasOptionalOptions: true,
-      isAvailable: true,
-      status: 'ACTIVE',
-      scheduledAvailability: 'All Day (10:00 - 23:00)',
-    },
-    {
-      id: 'dish-5',
-      name: 'Burrata Pugliese & Prosciutto San Daniele',
-      sku: 'SKU-STR-005',
-      category: 'Starters',
-      categoryId: 'cat-4',
-      categorySlug: 'starters',
-      description: '250g whole cream-filled Pugliese burrata ball served with 24-month aged San Daniele prosciutto crudo, Ligurian fig compote, and grilled pane carasau.',
-      images: ['https://images.unsplash.com/photo-1541544741938-0af808871cc0?w=600&q=80'],
-      prepTime: '6 min',
-      pricingMode: 'FIXED',
-      basePrice: 10.59,
-      vatRate: 18,
-      discountPrice: null,
-      isVegetarian: false,
-      isVegan: false,
-      isHalal: false,
-      isSpicy: false,
-      calories: '450 kcal',
-      servingSize: '250g Antipasto',
-      hasVariants: false,
-      hasAddons: true,
-      isCustomizable: false,
-      addonGroups: ['Gourmet Luxury Finishes'],
-      variants: [],
-      hasMandatoryOptions: false,
-      hasOptionalOptions: true,
-      isAvailable: true,
-      status: 'ACTIVE',
-      scheduledAvailability: 'All Day (10:00 - 23:00)',
-    },
-  ]);
+  // Dynamic Food Items Catalog loaded from backend
+  const [items, setItems] = useState<FoodItem[]>([]);
 
   // Load from backend on mount
   useEffect(() => {
@@ -341,12 +124,12 @@ export default function RestaurantFoodItemsPage() {
       try {
         const res = await foodGrocerySupplierService.getMenu();
         if (res) {
-          if (res.categories && res.categories.length > 0) {
+          if (res.categories) {
             setCategories(res.categories);
           }
-          if (res.items && res.items.length > 0) {
-            setItems((prev) => {
-              const remote = res.items.map((it) => ({
+          if (res.items) {
+            setItems(
+              res.items.map((it) => ({
                 id: it.id,
                 name: it.name,
                 sku: it.sku || `SKU-${it.id.substring(0, 6)}`,
@@ -384,11 +167,12 @@ export default function RestaurantFoodItemsPage() {
                 isAvailable: it.isAvailable,
                 status: it.status || (it.isActive ? 'ACTIVE' : 'INACTIVE'),
                 scheduledAvailability: 'All Day (10:00 - 23:00)',
-              }));
-              return remote;
-            });
+              }))
+            );
           }
-          setIsMenuPublished(res.isPublished);
+          if (typeof res.isPublished === 'boolean') {
+            setIsMenuPublished(res.isPublished);
+          }
         }
       } catch (err) {
         console.warn('Backend food items load fallback:', err);
@@ -1041,9 +825,19 @@ export default function RestaurantFoodItemsPage() {
       </div>
 
       {/* ──────────────────────────────────────────────────────────────────────────
-          TABLE VIEW
+          TABLE VIEW / EMPTY STATE
           ────────────────────────────────────────────────────────────────────────── */}
-      {viewMode === 'table' && (
+      {filteredItems.length === 0 ? (
+        <div className="rounded-2xl border border-white/10 bg-[#121214] p-12 text-center text-[#71717A]">
+          <Utensils className="mx-auto h-12 w-12 text-[#27272A] mb-3" />
+          <p className="text-base font-bold text-white">No food items found</p>
+          <p className="text-xs text-[#A1A1AA] mt-1 max-w-sm mx-auto">
+            Try adjusting your search query, category filter, or click &ldquo;+ Add Food Item&rdquo; to create a new dish.
+          </p>
+        </div>
+      ) : (
+        <>
+          {viewMode === 'table' && (
         <div className="rounded-2xl border border-white/10 bg-[#121214] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-zinc-300">
@@ -1318,6 +1112,8 @@ export default function RestaurantFoodItemsPage() {
           })}
         </div>
       )}
+    </>
+  )}
 
       {/* ──────────────────────────────────────────────────────────────────────────
           ADD / EDIT FOOD ITEM MODAL (SCREEN 13)
@@ -1380,7 +1176,7 @@ export default function RestaurantFoodItemsPage() {
                 <div className="sm:col-span-2">
                   <label className="text-xs font-semibold text-zinc-300">Kitchen Preparation Time</label>
                   <Input
-                    placeholder="Enter Preparation Time (e.g. 15 min)"
+                    placeholder="Enter Preparation Time"
                     value={formPrepTime}
                     onChange={(e) => setFormPrepTime(e.target.value)}
                     className="mt-1 border-white/10 bg-[#18181B] text-xs text-white"
@@ -1830,7 +1626,7 @@ export default function RestaurantFoodItemsPage() {
                   <div>
                     <label className="text-[10px] text-zinc-400 block">Variant Name</label>
                     <Input
-                      placeholder="e.g. Small / 10-inch"
+                      placeholder="Small / 10-inch"
                       value={newVariantName}
                       onChange={(e) => setNewVariantName(e.target.value)}
                       className="mt-0.5 h-8 border-white/10 bg-[#121214] text-xs text-white"

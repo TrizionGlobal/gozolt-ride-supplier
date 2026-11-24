@@ -85,137 +85,57 @@ const PACK_PRESETS: { name: GroceryPackPreset; label: string }[] = [
   { name: 'Custom', label: 'Custom Pack Size' },
 ];
 
-const DEFAULT_GROCERY_VARIANTS: GroceryVariant[] = [
-  {
-    id: 'var-1',
-    productId: 'prod-1',
-    name: '1 Litre Standard Bottle',
-    packSize: 'Single',
-    sku: 'GZ-DRY-1001-1L',
-    baseItemName: 'Fresh Organic Whole Milk 1L',
-    category: 'Dairy, Eggs & Fresh Cheeses',
-    priceType: 'FIXED_PRICE',
-    price: 1.85,
-    packSpec: '1L Glass / Tetra Bottle',
-    displayOrder: 1,
-    isAvailable: true,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'var-2',
-    productId: 'prod-1',
-    name: '2 Litre Family Jug',
-    packSize: 'Custom',
-    sku: 'GZ-DRY-1001-2L',
-    baseItemName: 'Fresh Organic Whole Milk 1L',
-    category: 'Dairy, Eggs & Fresh Cheeses',
-    priceType: 'FIXED_PRICE',
-    price: 3.40,
-    packSpec: '2L Handle Jug (Save €0.30)',
-    displayOrder: 2,
-    isAvailable: true,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'var-3',
-    productId: 'prod-2',
-    name: 'Single Ripe Avocado',
-    packSize: 'Single',
-    sku: 'GZ-PRD-2004-1PK',
-    baseItemName: 'Hass Avocados (Pack of 4)',
-    category: 'Fresh Fruits & Vegetables',
-    priceType: 'FIXED_PRICE',
-    price: 1.15,
-    packSpec: '1x Ripe Ready-to-Eat',
-    displayOrder: 1,
-    isAvailable: true,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'var-4',
-    productId: 'prod-2',
-    name: 'Pack of 4 Value Saver',
-    packSize: '4-Pack',
-    sku: 'GZ-PRD-2004-4PK',
-    baseItemName: 'Hass Avocados (Pack of 4)',
-    category: 'Fresh Fruits & Vegetables',
-    priceType: 'FIXED_PRICE',
-    price: 3.90,
-    packSpec: '4-Pack Mesh Net',
-    displayOrder: 2,
-    isAvailable: true,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'var-5',
-    productId: 'prod-6',
-    name: 'Standard 500g Bag',
-    packSize: '500g',
-    sku: 'GZ-PNT-4008-500G',
-    baseItemName: 'Bronze-Die Penne Rigate 500g',
-    category: 'Pantry, Pasta & Extra Virgin Olive Oils',
-    priceType: 'FIXED_PRICE',
-    price: 1.65,
-    packSpec: '500g Paper Bag',
-    displayOrder: 1,
-    isAvailable: true,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'var-6',
-    productId: 'prod-6',
-    name: 'Pantry 1kg Bag',
-    packSize: '1kg',
-    sku: 'GZ-PNT-4008-1KG',
-    baseItemName: 'Bronze-Die Penne Rigate 500g',
-    category: 'Pantry, Pasta & Extra Virgin Olive Oils',
-    priceType: 'FIXED_PRICE',
-    price: 2.95,
-    packSpec: '1kg Bulk Bag (Save €0.35)',
-    displayOrder: 2,
-    isAvailable: true,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'var-7',
-    productId: 'prod-7',
-    name: 'Single 1L Glass Bottle',
-    packSize: 'Single',
-    sku: 'GZ-BEV-5002-1BTL',
-    baseItemName: 'Natural Sparkling Mineral Water (6x1L)',
-    category: 'Beverages, Spring Water & Juices',
-    priceType: 'FIXED_PRICE',
-    price: 0.95,
-    packSpec: '1L Glass Bottle',
-    displayOrder: 1,
-    isAvailable: true,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'var-8',
-    productId: 'prod-7',
-    name: '6-Pack Case Shrinkwrap',
-    packSize: '6-Pack',
-    sku: 'GZ-BEV-5002-6PK',
-    baseItemName: 'Natural Sparkling Mineral Water (6x1L)',
-    category: 'Beverages, Spring Water & Juices',
-    priceType: 'FIXED_PRICE',
-    price: 4.80,
-    packSpec: '6x 1L Bottles (Save €0.90)',
-    displayOrder: 2,
-    isAvailable: true,
-    status: 'ACTIVE',
-  },
-];
+const DEFAULT_GROCERY_VARIANTS: GroceryVariant[] = [];
 
 function GroceryVariantsContent() {
   const searchParams = useSearchParams();
   const initialProductId = searchParams.get('productId') || 'all';
 
-  const [variants, setVariants] = useState<GroceryVariant[]>(DEFAULT_GROCERY_VARIANTS);
+  const [variants, setVariants] = useState<GroceryVariant[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProductFilter, setSelectedProductFilter] = useState<string>(initialProductId);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [isLoading, setIsLoading] = useState(true);
+
+  const loadVariants = async () => {
+    try {
+      setIsLoading(true);
+      const menu = await foodGrocerySupplierService.getMenu();
+      if (menu?.items) {
+        const list: GroceryVariant[] = [];
+        for (const item of menu.items) {
+          if (item.variants && item.variants.length > 0) {
+            for (const v of item.variants) {
+              list.push({
+                id: v.id,
+                productId: item.id,
+                name: v.name,
+                packSize: (v.variantSize as any) || 'Custom',
+                sku: v.sku || `GZ-VAR-${v.id.slice(0, 4)}`,
+                baseItemName: item.name,
+                category: item.category || 'General',
+                priceType: v.priceType || 'FIXED_PRICE',
+                price: v.price || item.basePrice || 2.5,
+                packSpec: v.portionSpec || '',
+                displayOrder: v.displayOrder || 1,
+                isAvailable: v.isAvailable ?? true,
+                status: v.status || 'ACTIVE',
+              });
+            }
+          }
+        }
+        setVariants(list);
+      }
+    } catch (err) {
+      console.error('Failed to load variants:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadVariants();
+  }, []);
 
   useEffect(() => {
     const pId = searchParams.get('productId');

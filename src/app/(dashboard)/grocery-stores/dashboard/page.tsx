@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils';
 export default function GroceryDashboardPage() {
   const [data, setData] = useState<SupplierProfileResponse | null>(null);
   const [activeOrders, setActiveOrders] = useState<SupplierOrder[]>([]);
+  const [completedOrders, setCompletedOrders] = useState<SupplierOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -48,22 +49,21 @@ export default function GroceryDashboardPage() {
   const [hoveredChartIndex, setHoveredChartIndex] = useState<number | null>(null);
 
   // Low Stock / Aisle Shelf Availability alerts
-  const [lowStockItems, setLowStockItems] = useState([
-    { id: '1', name: 'Fresh Organic Whole Milk 1L', aisle: 'Dairy & Eggs', unitsLeft: 4, price: 1.85, outOfStock: false },
-    { id: '2', name: 'Hass Avocados (Pack of 4)', aisle: 'Fresh Produce', unitsLeft: 2, price: 3.90, outOfStock: false },
-    { id: '3', name: 'Artisan Country Sourdough Loaf', aisle: 'Bakery', unitsLeft: 3, price: 2.75, outOfStock: false },
-    { id: '4', name: 'Free-Range Organic Eggs (10-Pack)', aisle: 'Dairy & Eggs', unitsLeft: 5, price: 3.40, outOfStock: false },
-  ]);
+  const [lowStockItems, setLowStockItems] = useState<
+    Array<{ id: string; name: string; aisle: string; unitsLeft: number; price: number; outOfStock: boolean }>
+  >([]);
 
   const loadData = async () => {
     try {
       setIsRefreshing(true);
-      const [profile, orders] = await Promise.all([
+      const [profile, active, completed] = await Promise.all([
         foodGrocerySupplierService.getProfile(),
         foodGrocerySupplierService.getOrders('active'),
+        foodGrocerySupplierService.getOrders('completed'),
       ]);
       setData(profile);
-      setActiveOrders(orders);
+      setActiveOrders(Array.isArray(active) ? active : []);
+      setCompletedOrders(Array.isArray(completed) ? completed : []);
     } catch (err) {
       console.error('Failed to load grocery dashboard:', err);
     } finally {
@@ -78,18 +78,22 @@ export default function GroceryDashboardPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const storeName = data?.business?.name || 'Valletta Gourmet Supermarket';
+  const storeName = data?.business?.name || 'Gozolt Partner Supermarket';
 
   // Export report function
   const handleExportReport = () => {
+    const totalRev = (data?.stats?.totalRevenue ?? activeOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0)).toFixed(2);
+    const totalCount = data?.stats?.totalOrders ?? (activeOrders.length + completedOrders.length);
+    const avgBasket = totalCount > 0 ? (Number(totalRev) / totalCount).toFixed(2) : '0.00';
+
     const csvContent =
       'data:text/csv;charset=utf-8,' +
       'Metric,Value,Period,Growth\n' +
-      `Active Picking Orders,${activeOrders.length || 3},Realtime,Live\n` +
-      `Completed Deliveries,48,${dateFilter},+14.8%\n` +
-      `Gross Supermarket Sales,€1842.50,${dateFilter},+19.2%\n` +
-      `Average Basket Value,€34.20,${dateFilter},+5.1%\n` +
-      'Store Rating,4.9,All Time,248 Verified Shoppers\n';
+      `Active Picking Orders,${activeOrders.length},Realtime,Live\n` +
+      `Completed Deliveries,${totalCount},${dateFilter},Live\n` +
+      `Gross Supermarket Sales,€${totalRev},${dateFilter},Live\n` +
+      `Average Basket Value,€${avgBasket},${dateFilter},Live\n` +
+      `Store Rating,${data?.business?.rating || '5.0'},All Time,${data?.business?.ratingCount || 0} Verified Shoppers\n`;
 
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
@@ -114,109 +118,112 @@ export default function GroceryDashboardPage() {
     });
   };
 
-  // Supermarket Hourly Order & Basket Velocity Chart
-  const ordersChartData = [
-    { time: '08:00', orders: 6, revenue: 198.0 },
-    { time: '10:00', orders: 18, revenue: 612.0 },
-    { time: '12:00', orders: 24, revenue: 840.0 }, // Lunch replenishment
-    { time: '14:00', orders: 15, revenue: 510.0 },
-    { time: '16:00', orders: 21, revenue: 735.0 },
-    { time: '18:00', orders: 36, revenue: 1260.0 }, // Dinner prep surge
-    { time: '20:00', orders: 28, revenue: 980.0 },
-  ];
+  // Supermarket Hourly Order & Basket Velocity Chart derived dynamically from live orders
+  const ordersChartData = useMemo(() => {
+    const slots = [
+      { time: '08:00', orders: 0, revenue: 0 },
+      { time: '10:00', orders: 0, revenue: 0 },
+      { time: '12:00', orders: 0, revenue: 0 },
+      { time: '14:00', orders: 0, revenue: 0 },
+      { time: '16:00', orders: 0, revenue: 0 },
+      { time: '18:00', orders: 0, revenue: 0 },
+      { time: '20:00', orders: 0, revenue: 0 },
+    ];
+    const all = [...activeOrders, ...completedOrders];
+    all.forEach((o) => {
+      const d = new Date(o.createdAt);
+      const hour = d.getHours();
+      let slotIdx = 0;
+      if (hour >= 20) slotIdx = 6;
+      else if (hour >= 18) slotIdx = 5;
+      else if (hour >= 16) slotIdx = 4;
+      else if (hour >= 14) slotIdx = 3;
+      else if (hour >= 12) slotIdx = 2;
+      else if (hour >= 10) slotIdx = 1;
+      slots[slotIdx].orders += 1;
+      slots[slotIdx].revenue += Number(o.totalAmount) || 0;
+    });
+    return slots;
+  }, [activeOrders, completedOrders]);
 
-  const maxOrders = Math.max(...ordersChartData.map((d) => d.orders));
-  const maxRevenue = Math.max(...ordersChartData.map((d) => d.revenue));
+  const maxOrders = Math.max(1, ...ordersChartData.map((d) => d.orders));
+  const maxRevenue = Math.max(1, ...ordersChartData.map((d) => d.revenue));
 
-  // Top Selling Grocery Essentials
-  const topSellingProducts = [
-    { name: 'Organic Whole Milk 1L', aisle: 'Dairy & Eggs', units: 142, revenue: 262.70, pct: 95 },
-    { name: 'Artisan Country Sourdough Loaf', aisle: 'Bakery', units: 118, revenue: 324.50, pct: 86 },
-    { name: 'Hass Avocados (Pack of 4)', aisle: 'Fresh Produce', units: 94, revenue: 366.60, pct: 78 },
-    { name: 'Cold-Pressed Olive Oil 750ml', aisle: 'Pantry Essentials', units: 62, revenue: 607.60, pct: 64 },
-    { name: 'Free-Range Organic Eggs (10pk)', aisle: 'Dairy & Eggs', units: 108, revenue: 367.20, pct: 82 },
-  ];
+  // Top Selling Grocery Essentials derived dynamically from live orders
+  const topSellingProducts = useMemo(() => {
+    const map = new Map<string, { name: string; aisle: string; units: number; revenue: number }>();
+    const all = [...activeOrders, ...completedOrders];
+    all.forEach((o) => {
+      (o.items || []).forEach((it: any) => {
+        const name = it.name || 'Product';
+        const qty = Number(it.quantity) || 1;
+        const price = Number(it.price) || 0;
+        const aisle = it.category || 'General Pantry';
+        const existing = map.get(name) || { name, aisle, units: 0, revenue: 0 };
+        existing.units += qty;
+        existing.revenue += qty * price;
+        map.set(name, existing);
+      });
+    });
+    const list = Array.from(map.values()).sort((a, b) => b.units - a.units);
+    const maxUnits = list[0]?.units || 1;
+    return list.slice(0, 5).map((p) => ({
+      ...p,
+      pct: Math.round((p.units / maxUnits) * 100),
+    }));
+  }, [activeOrders, completedOrders]);
 
-  // Recent Supermarket Orders
-  const recentOrders = [
-    {
-      id: 'GZ-GR-4192',
-      customer: 'Elena Vassallo',
-      itemsCount: 8,
-      itemsSummary: 'Whole Milk, Sourdough Loaf, Avocados (4pk), Greek Yogurt...',
-      amount: 38.40,
-      status: 'PICKING',
-      time: '3 mins ago',
-      courier: 'Courier Assigned',
-    },
-    {
-      id: 'GZ-GR-4191',
-      customer: 'David Camilleri',
-      itemsCount: 14,
-      itemsSummary: 'Olive Oil, Pasta Penne, Tomato Passata, Parmesan Cheese...',
-      amount: 62.80,
-      status: 'PACKED_READY',
-      time: '9 mins ago',
-      courier: 'Driver Arrived at Counter',
-    },
-    {
-      id: 'GZ-GR-4190',
-      customer: 'Martina Borg',
-      itemsCount: 5,
-      itemsSummary: 'Free-Range Eggs, Butter 250g, Orange Juice 1L...',
-      amount: 19.50,
-      status: 'NEW',
-      time: 'Just now',
-      courier: 'Awaiting Picker',
-    },
-    {
-      id: 'GZ-GR-4189',
-      customer: 'Luca Farrugia',
-      itemsCount: 11,
-      itemsSummary: 'Sparkling Mineral Water (6pk), Bananas 1kg, Apples 1kg...',
-      amount: 44.20,
-      status: 'DISPATCHED',
-      time: '24 mins ago',
-      courier: 'On Route to Customer',
-    },
-  ];
+  // Dynamic Supermarket Orders derived from active orders
+  const recentOrders = useMemo(() => {
+    return activeOrders.slice(0, 5).map((o) => {
+      const summary = o.items.map((it) => `${it.quantity}x ${it.name}`).join(', ');
+      return {
+        id: o.formattedBookingId || `#GZ-${o.id.slice(0, 6)}`,
+        customer: o.customerName || 'Customer',
+        itemsCount: o.items.reduce((acc, it) => acc + it.quantity, 0),
+        itemsSummary: summary || 'Packaged Groceries',
+        amount: o.totalAmount,
+        status: o.status,
+        time: new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        courier: o.driverName || 'Courier Assigned',
+      };
+    });
+  }, [activeOrders]);
 
-  // Recent Shopper Reviews
-  const recentShopperReviews = [
-    {
-      id: 'rev-1',
-      customer: 'Sarah Gauci',
-      rating: 5,
-      comment: 'Groceries arrived perfectly chilled! The avocados were ripe and ready to eat, and everything was packed neatly in paper bags.',
-      time: '25m ago',
-      basket: 'Fresh Produce & Dairy',
-    },
-    {
-      id: 'rev-2',
-      customer: 'Mark Zammit',
-      rating: 5,
-      comment: 'Super fast packing! Ordered 12 supermarket items and the Gozolt courier was at my apartment within 28 minutes.',
-      time: '1h ago',
-      basket: 'Pantry Essentials',
-    },
-    {
-      id: 'rev-3',
-      customer: 'Clara Mifsud',
-      rating: 4,
-      comment: 'Fresh sourdough was still warm from the bakery oven. Great selection of local items.',
-      time: '3h ago',
-      basket: 'Bakery & Fresh Market',
-    },
-  ];
+  // Recent Shopper Reviews derived dynamically from completed orders with ratings
+  const recentShopperReviews = useMemo(() => {
+    const list: any[] = [];
+    completedOrders.forEach((o: any) => {
+      if (o.rating || o.orderRating) {
+        const r = o.rating || o.orderRating;
+        list.push({
+          id: r.id || o.id,
+          customer: o.customerName || 'Verified Shopper',
+          rating: Number(r.rating || r.businessRating || 5),
+          comment: r.comment || r.feedback || 'Fresh products and prompt delivery.',
+          time: new Date(r.createdAt || o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          basket: (o.items || [])[0]?.name ? `${(o.items || [])[0].name} & essentials` : 'Grocery Basket',
+        });
+      }
+    });
+    return list.slice(0, 3);
+  }, [completedOrders]);
 
-  // Live Activity Log
-  const liveStoreActivity = [
-    { id: 'act-1', text: 'New grocery order #GZ-GR-4190 received from Martina Borg', time: 'Just now', type: 'order' },
-    { id: 'act-2', text: 'Courier Liam B. arrived at store counter for pickup #GZ-GR-4191', time: '4 mins ago', type: 'driver' },
-    { id: 'act-3', text: 'Picker completed bagging order #GZ-GR-4192 (8 items)', time: '8 mins ago', type: 'picker' },
-    { id: 'act-4', text: 'Aisle 2: Fresh Organic Whole Milk restocked to 24 units', time: '18 mins ago', type: 'inventory' },
-    { id: 'act-5', text: 'Daily supermarket payout reconciliation complete: €1,566.12', time: '1 hr ago', type: 'finance' },
-  ];
+  // Live Activity Log derived dynamically from active orders
+  const liveStoreActivity = useMemo(() => {
+    return activeOrders.slice(0, 5).map((o, idx) => ({
+      id: `act-${o.id}-${idx}`,
+      text: o.status === 'READY_FOR_PICKUP'
+        ? `Order ${o.formattedBookingId || o.id.slice(0, 6)} is bagged and ready at handover counter`
+        : o.status === 'PREPARING'
+        ? `Picker is picking items for order ${o.formattedBookingId || o.id.slice(0, 6)}`
+        : o.driverName
+        ? `Courier ${o.driverName} assigned for order ${o.formattedBookingId || o.id.slice(0, 6)}`
+        : `New order ${o.formattedBookingId || o.id.slice(0, 6)} received from ${o.customerName || 'Customer'}`,
+      time: new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      type: o.status === 'READY_FOR_PICKUP' ? 'picker' : o.driverName ? 'driver' : 'order',
+    }));
+  }, [activeOrders]);
 
   return (
     <div className="space-y-6 pb-20">
@@ -498,54 +505,64 @@ export default function GroceryDashboardPage() {
             </div>
 
             <div className="space-y-3">
-              {recentOrders.map((order) => (
-                <div
-                  key={order.id}
-                  className="rounded-xl border border-white/10 bg-[#18181B] p-4 transition-all hover:border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-mono font-bold text-emerald-400">
-                        {order.id}
-                      </span>
-                      <span className="text-xs font-bold text-white">{order.customer}</span>
-                      <span className="text-[11px] text-[#A1A1AA]">• {order.time}</span>
-                      <Badge
-                        className={cn(
-                          'text-[10px] uppercase font-bold px-2 py-0.5',
-                          order.status === 'PICKING'
-                            ? 'bg-[#FCD223]/15 text-[#FCD223] border-[#FCD223]/30'
-                            : order.status === 'PACKED_READY'
-                            ? 'bg-blue-500/15 text-blue-400 border-blue-500/30'
-                            : order.status === 'DISPATCHED'
-                            ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
-                            : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                        )}
-                      >
-                        {order.status.replace(/_/g, ' ')}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-[#A1A1AA] line-clamp-1">
-                      <span className="text-white font-medium">{order.itemsCount} items:</span> {order.itemsSummary}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-0 border-white/5">
-                    <div className="text-right">
-                      <p className="text-sm font-black text-white">€{order.amount.toFixed(2)}</p>
-                      <p className="text-[11px] text-emerald-400">{order.courier}</p>
-                    </div>
-                    <Link href="/grocery-stores/orders">
-                      <Button
-                        size="sm"
-                        className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs px-3 py-1.5 h-8"
-                      >
-                        Pack Order
-                      </Button>
-                    </Link>
-                  </div>
+              {recentOrders.length === 0 ? (
+                <div className="rounded-xl border border-white/5 bg-[#18181B] p-8 text-center text-[#71717A]">
+                  <ShoppingBag className="mx-auto h-8 w-8 text-[#27272A] mb-2" />
+                  <p className="text-sm font-bold text-white">No Active Picking Orders</p>
+                  <p className="text-xs text-[#A1A1AA] mt-1">
+                    Incoming customer supermarket orders will stream here automatically.
+                  </p>
                 </div>
-              ))}
+              ) : (
+                recentOrders.map((order) => (
+                  <div
+                    key={order.id}
+                    className="rounded-xl border border-white/10 bg-[#18181B] p-4 transition-all hover:border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-mono font-bold text-emerald-400">
+                          {order.id}
+                        </span>
+                        <span className="text-xs font-bold text-white">{order.customer}</span>
+                        <span className="text-[11px] text-[#A1A1AA]">• {order.time}</span>
+                        <Badge
+                          className={cn(
+                            'text-[10px] uppercase font-bold px-2 py-0.5',
+                            order.status === 'PICKING'
+                              ? 'bg-[#FCD223]/15 text-[#FCD223] border-[#FCD223]/30'
+                              : order.status === 'PACKED_READY'
+                              ? 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+                              : order.status === 'DISPATCHED'
+                              ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+                              : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                          )}
+                        >
+                          {order.status.replace(/_/g, ' ')}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-[#A1A1AA] line-clamp-1">
+                        <span className="text-white font-medium">{order.itemsCount} items:</span> {order.itemsSummary}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-0 border-white/5">
+                      <div className="text-right">
+                        <p className="text-sm font-black text-white">€{order.amount.toFixed(2)}</p>
+                        <p className="text-[11px] text-emerald-400">{order.courier}</p>
+                      </div>
+                      <Link href="/grocery-stores/orders">
+                        <Button
+                          size="sm"
+                          className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs px-3 py-1.5 h-8"
+                        >
+                          Pack Order
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -642,24 +659,32 @@ export default function GroceryDashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {topSellingProducts.map((prod, idx) => (
-                    <tr key={prod.name} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="py-3 pl-1 font-bold text-white/60">#{idx + 1}</td>
-                      <td className="py-3 font-semibold text-white">{prod.name}</td>
-                      <td className="py-3 text-[#A1A1AA]">
-                        <span className="rounded-md bg-white/5 px-2 py-0.5 border border-white/10 text-[11px]">
-                          {prod.aisle}
-                        </span>
-                      </td>
-                      <td className="py-3 text-right font-bold text-white">{prod.units}</td>
-                      <td className="py-3 text-right font-bold text-emerald-400">€{prod.revenue.toFixed(2)}</td>
-                      <td className="py-3 text-center">
-                        <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[10px] font-semibold">
-                          In Stock
-                        </Badge>
+                  {topSellingProducts.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-xs text-zinc-500 font-medium">
+                        No product sales recorded yet. Completed customer orders will populate top selling items.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    topSellingProducts.map((prod, idx) => (
+                      <tr key={prod.name} className="hover:bg-white/[0.02] transition-colors">
+                        <td className="py-3 pl-1 font-bold text-white/60">#{idx + 1}</td>
+                        <td className="py-3 font-semibold text-white">{prod.name}</td>
+                        <td className="py-3 text-[#A1A1AA]">
+                          <span className="rounded-md bg-white/5 px-2 py-0.5 border border-white/10 text-[11px]">
+                            {prod.aisle}
+                          </span>
+                        </td>
+                        <td className="py-3 text-right font-bold text-white">{prod.units}</td>
+                        <td className="py-3 text-right font-bold text-emerald-400">€{prod.revenue.toFixed(2)}</td>
+                        <td className="py-3 text-center">
+                          <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[10px] font-semibold">
+                            In Stock
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -741,28 +766,34 @@ export default function GroceryDashboardPage() {
             </div>
 
             <div className="space-y-3.5 relative before:absolute before:top-2 before:bottom-2 before:left-[11px] before:w-[1px] before:bg-white/10">
-              {liveStoreActivity.map((act) => (
-                <div key={act.id} className="relative flex items-start gap-3 pl-6">
-                  <div
-                    className={cn(
-                      'absolute left-1.5 top-1.5 h-2 w-2 rounded-full ring-4 ring-[#121214]',
-                      act.type === 'order'
-                        ? 'bg-[#FCD223]'
-                        : act.type === 'driver'
-                        ? 'bg-blue-400'
-                        : act.type === 'picker'
-                        ? 'bg-emerald-400'
-                        : act.type === 'inventory'
-                        ? 'bg-purple-400'
-                        : 'bg-white'
-                    )}
-                  />
-                  <div className="space-y-0.5">
-                    <p className="text-xs text-white leading-relaxed">{act.text}</p>
-                    <p className="text-[10px] text-[#A1A1AA]">{act.time}</p>
-                  </div>
+              {liveStoreActivity.length === 0 ? (
+                <div className="p-4 text-center text-xs text-zinc-500">
+                  No active store fulfillment activity. Incoming orders and picker updates will stream here.
                 </div>
-              ))}
+              ) : (
+                liveStoreActivity.map((act) => (
+                  <div key={act.id} className="relative flex items-start gap-3 pl-6">
+                    <div
+                      className={cn(
+                        'absolute left-1.5 top-1.5 h-2 w-2 rounded-full ring-4 ring-[#121214]',
+                        act.type === 'order'
+                          ? 'bg-[#FCD223]'
+                          : act.type === 'driver'
+                          ? 'bg-blue-400'
+                          : act.type === 'picker'
+                          ? 'bg-emerald-400'
+                          : act.type === 'inventory'
+                          ? 'bg-purple-400'
+                          : 'bg-white'
+                      )}
+                    />
+                    <div className="space-y-0.5">
+                      <p className="text-xs text-white leading-relaxed">{act.text}</p>
+                      <p className="text-[10px] text-[#A1A1AA]">{act.time}</p>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -781,28 +812,34 @@ export default function GroceryDashboardPage() {
             </div>
 
             <div className="space-y-3">
-              {recentShopperReviews.map((rev) => (
-                <div key={rev.id} className="rounded-xl border border-white/10 bg-[#18181B] p-3.5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-white">{rev.customer}</span>
-                      <UserCheck className="h-3 w-3 text-emerald-400" />
-                    </div>
-                    <div className="flex items-center gap-0.5">
-                      {[...Array(rev.rating)].map((_, i) => (
-                        <Star key={i} className="h-3 w-3 fill-[#FCD223] text-[#FCD223]" />
-                      ))}
-                    </div>
-                  </div>
-                  <p className="text-xs text-[#A1A1AA] leading-relaxed italic">
-                    &quot;{rev.comment}&quot;
-                  </p>
-                  <div className="flex items-center justify-between pt-1 text-[11px] text-[#71717A]">
-                    <span>{rev.basket}</span>
-                    <span>{rev.time}</span>
-                  </div>
+              {recentShopperReviews.length === 0 ? (
+                <div className="rounded-xl border border-white/5 bg-[#18181B] p-6 text-center text-xs text-zinc-500">
+                  No customer reviews yet. Verified shopper reviews will appear here.
                 </div>
-              ))}
+              ) : (
+                recentShopperReviews.map((rev) => (
+                  <div key={rev.id} className="rounded-xl border border-white/10 bg-[#18181B] p-3.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-white">{rev.customer}</span>
+                        <UserCheck className="h-3 w-3 text-emerald-400" />
+                      </div>
+                      <div className="flex items-center gap-0.5">
+                        {[...Array(rev.rating)].map((_, i) => (
+                          <Star key={i} className="h-3 w-3 fill-[#FCD223] text-[#FCD223]" />
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-xs text-[#A1A1AA] leading-relaxed italic">
+                      &quot;{rev.comment}&quot;
+                    </p>
+                    <div className="flex items-center justify-between pt-1 text-[11px] text-[#71717A]">
+                      <span>{rev.basket}</span>
+                      <span>{rev.time}</span>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>

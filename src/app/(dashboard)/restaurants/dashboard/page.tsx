@@ -46,6 +46,7 @@ import { cn } from '@/lib/utils';
 export default function RestaurantDashboardPage() {
   const [data, setData] = useState<SupplierProfileResponse | null>(null);
   const [activeOrders, setActiveOrders] = useState<SupplierOrder[]>([]);
+  const [completedOrders, setCompletedOrders] = useState<SupplierOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -54,22 +55,19 @@ export default function RestaurantDashboardPage() {
   const [hoveredChartIndex, setHoveredChartIndex] = useState<number | null>(null);
 
   // Stock alert state for Low Availability Items
-  const [lowStockItems, setLowStockItems] = useState([
-    { id: '1', name: 'Fresh Burrata Pugliese (250g)', category: 'Appetizers', portionsLeft: 3, price: 11.50, outOfStock: false },
-    { id: '2', name: 'Black Truffle Sauce (Paste)', category: 'Ingredients', portionsLeft: 2, price: 16.00, outOfStock: false },
-    { id: '3', name: 'Wild Sea Bass Fillet', category: 'Mains', portionsLeft: 4, price: 24.50, outOfStock: false },
-    { id: '4', name: 'Sicilian Cannoli (Pistachio)', category: 'Desserts', portionsLeft: 5, price: 6.50, outOfStock: false },
-  ]);
+  const [lowStockItems, setLowStockItems] = useState<{ id: string; name: string; category: string; portionsLeft: number; price: number; outOfStock: boolean }[]>([]);
 
   const loadData = async () => {
     try {
       setIsRefreshing(true);
-      const [profile, orders] = await Promise.all([
+      const [profile, active, completed] = await Promise.all([
         foodGrocerySupplierService.getProfile(),
         foodGrocerySupplierService.getOrders('active'),
+        foodGrocerySupplierService.getOrders('completed'),
       ]);
       setData(profile);
-      setActiveOrders(orders);
+      setActiveOrders(Array.isArray(active) ? active : []);
+      setCompletedOrders(Array.isArray(completed) ? completed : []);
     } catch (err) {
       console.error('Failed to load restaurant dashboard:', err);
     } finally {
@@ -84,18 +82,22 @@ export default function RestaurantDashboardPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const restaurantName = data?.business?.name || 'La Trattoria Bellissima';
+  const restaurantName = data?.business?.name || 'Restaurant Partner';
 
   // Export report function
   const handleExportReport = () => {
+    const totalRev = (data?.stats?.totalRevenue ?? activeOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0)).toFixed(2);
+    const totalCount = data?.stats?.totalOrders ?? (activeOrders.length + completedOrders.length);
+    const avgOrderVal = totalCount > 0 ? (Number(totalRev) / totalCount).toFixed(2) : '0.00';
+
     const csvContent =
       'data:text/csv;charset=utf-8,' +
       'Metric,Value,Period,Comparison\n' +
-      `Total Orders,142,${dateFilter},+18.4%\n` +
-      `Total Revenue,€3485.50,${dateFilter},+22.1%\n` +
-      `Average Order Value,€24.55,${dateFilter},+3.2%\n` +
-      'Pending Orders,6,Realtime,Active\n' +
-      'Rating,4.9,All Time,328 reviews\n';
+      `Total Orders,${totalCount},${dateFilter},Live\n` +
+      `Total Revenue,€${totalRev},${dateFilter},Live\n` +
+      `Average Order Value,€${avgOrderVal},${dateFilter},Live\n` +
+      `Pending Orders,${activeOrders.length},Realtime,Active\n` +
+      `Rating,${data?.business?.rating || '5.0'},All Time,${data?.business?.ratingCount || 0} reviews\n`;
 
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
@@ -120,118 +122,132 @@ export default function RestaurantDashboardPage() {
     });
   };
 
-  // Realistic sample orders chart data
-  const ordersChartData = [
-    { time: '09:00', orders: 4, revenue: 98.0 },
-    { time: '11:00', orders: 12, revenue: 288.0 },
-    { time: '13:00', orders: 38, revenue: 931.0 }, // Lunch rush
-    { time: '15:00', orders: 14, revenue: 343.0 },
-    { time: '17:00', orders: 9, revenue: 220.5 },
-    { time: '19:00', orders: 42, revenue: 1029.0 }, // Dinner peak
-    { time: '21:00', orders: 23, revenue: 576.0 },
-  ];
+  // Orders chart data bucketed dynamically by hour from live orders
+  const ordersChartData = useMemo(() => {
+    const slots = [
+      { time: '09:00', orders: 0, revenue: 0 },
+      { time: '11:00', orders: 0, revenue: 0 },
+      { time: '13:00', orders: 0, revenue: 0 },
+      { time: '15:00', orders: 0, revenue: 0 },
+      { time: '17:00', orders: 0, revenue: 0 },
+      { time: '19:00', orders: 0, revenue: 0 },
+      { time: '21:00', orders: 0, revenue: 0 },
+    ];
+    const all = [...activeOrders, ...completedOrders];
+    all.forEach((o) => {
+      const d = new Date(o.createdAt);
+      const hour = d.getHours();
+      let slotIdx = 0;
+      if (hour >= 20) slotIdx = 6;
+      else if (hour >= 18) slotIdx = 5;
+      else if (hour >= 16) slotIdx = 4;
+      else if (hour >= 14) slotIdx = 3;
+      else if (hour >= 12) slotIdx = 2;
+      else if (hour >= 10) slotIdx = 1;
+      slots[slotIdx].orders += 1;
+      slots[slotIdx].revenue += Number(o.totalAmount) || 0;
+    });
+    return slots;
+  }, [activeOrders, completedOrders]);
 
-  const maxOrders = Math.max(...ordersChartData.map((d) => d.orders));
-  const maxRevenue = Math.max(...ordersChartData.map((d) => d.revenue));
+  const maxOrders = Math.max(1, ...ordersChartData.map((d) => d.orders));
+  const maxRevenue = Math.max(1, ...ordersChartData.map((d) => d.revenue));
 
-  // Top selling dishes
-  const topSellingDishes = [
-    { name: 'Truffle Mushroom Tagliolini', orders: 86, revenue: 1634.0, pct: 92, category: 'Fresh Pasta' },
-    { name: 'Woodfired Pizza Diavola', orders: 74, revenue: 1110.0, pct: 79, category: 'Artisan Pizza' },
-    { name: 'Burrata Pugliese & Prosciutto', orders: 58, revenue: 841.0, pct: 62, category: 'Antipasti' },
-    { name: 'Grilled Sea Bass Mediterranean', orders: 42, revenue: 1029.0, pct: 45, category: 'Main Courses' },
-    { name: 'Tiramisu Tradizionale', orders: 71, revenue: 497.0, pct: 76, category: 'Desserts' },
-  ];
+  // Top selling dishes computed dynamically from live orders
+  const topSellingDishes = useMemo(() => {
+    const map = new Map<string, { name: string; orders: number; revenue: number; category: string }>();
+    const all = [...activeOrders, ...completedOrders];
+    all.forEach((o) => {
+      (o.items || []).forEach((it: any) => {
+        const name = it.name || 'Dish';
+        const qty = Number(it.quantity) || 1;
+        const price = Number(it.price) || 0;
+        const existing = map.get(name) || { name, orders: 0, revenue: 0, category: it.category || 'Specialty' };
+        existing.orders += qty;
+        existing.revenue += qty * price;
+        map.set(name, existing);
+      });
+    });
+    const list = Array.from(map.values()).sort((a, b) => b.orders - a.orders);
+    const maxOrdersCount = list[0]?.orders || 1;
+    return list.slice(0, 5).map((d) => ({
+      ...d,
+      pct: Math.round((d.orders / maxOrdersCount) * 100),
+    }));
+  }, [activeOrders, completedOrders]);
 
-  // Order status distribution
-  const orderStatusDistribution = [
-    { label: 'Preparing', count: 18, pct: 38, color: '#FCD223' },
-    { label: 'Ready for Pickup', count: 9, pct: 19, color: '#3B82F6' },
-    { label: 'Out for Delivery', count: 14, pct: 29, color: '#10B981' },
-    { label: 'Delivered', count: 5, pct: 10, color: '#8B5CF6' },
-    { label: 'Cancelled', count: 2, pct: 4, color: '#EF4444' },
-  ];
+  // Order status distribution derived dynamically from live orders
+  const orderStatusDistribution = useMemo(() => {
+    const all = [...activeOrders, ...completedOrders];
+    const preparing = all.filter((o) => o.status === 'PREPARING' || o.status === 'ACCEPTED').length;
+    const ready = all.filter((o) => o.status === 'READY_FOR_PICKUP').length;
+    const outForDelivery = all.filter((o) =>
+      ['PICKED_UP', 'ON_THE_WAY', 'ARRIVING_SOON', 'ARRIVED_AT_CUSTOMER'].includes(o.status)
+    ).length;
+    const delivered = all.filter((o) => o.status === 'COMPLETED').length;
+    const cancelled = all.filter((o) => o.status === 'CANCELLED').length;
+    const total = preparing + ready + outForDelivery + delivered + cancelled || 1;
 
-  // Recent Orders
-  const recentOrders = [
-    {
-      id: 'GZ-FG-98A1',
-      customer: 'Elena Vassallo',
-      phone: '+356 7982 1104',
-      items: '2x Truffle Tagliolini, 1x Tiramisu',
-      amount: 44.5,
-      status: 'PREPARING',
-      time: '4 mins ago',
-      channel: 'App Delivery',
-    },
-    {
-      id: 'GZ-FG-98A2',
-      customer: 'David Camilleri',
-      phone: '+356 9944 5521',
-      items: '1x Diavola Pizza, 1x Burrata Pugliese, 2x Cola',
-      amount: 32.0,
-      status: 'READY_FOR_PICKUP',
-      time: '11 mins ago',
-      channel: 'Driver Arrived',
-    },
-    {
-      id: 'GZ-FG-98A3',
-      customer: 'Martina Borg',
-      phone: '+356 7712 9900',
-      items: '1x Grilled Sea Bass, 1x Sparkling Water',
-      amount: 27.5,
-      status: 'NEW',
-      time: 'Just now',
-      channel: 'Urgent',
-    },
-    {
-      id: 'GZ-FG-98A4',
-      customer: 'Luca Farrugia',
-      phone: '+356 9918 3341',
-      items: '3x Margherita Pizza, 1x Garlic Focaccia',
-      amount: 41.0,
-      status: 'COMPLETED',
-      time: '28 mins ago',
-      channel: 'Delivered',
-    },
-  ];
+    return [
+      { label: 'Preparing', count: preparing, pct: Math.round((preparing / total) * 100), color: '#FCD223' },
+      { label: 'Ready for Pickup', count: ready, pct: Math.round((ready / total) * 100), color: '#3B82F6' },
+      { label: 'Out for Delivery', count: outForDelivery, pct: Math.round((outForDelivery / total) * 100), color: '#10B981' },
+      { label: 'Delivered', count: delivered, pct: Math.round((delivered / total) * 100), color: '#8B5CF6' },
+      { label: 'Cancelled', count: cancelled, pct: Math.round((cancelled / total) * 100), color: '#EF4444' },
+    ];
+  }, [activeOrders, completedOrders]);
 
-  // Customer Reviews
-  const recentReviews = [
-    {
-      id: 'r1',
-      customer: 'Sophie V.',
-      rating: 5,
-      dish: 'Truffle Mushroom Tagliolini',
-      comment: 'Absolutely heavenly pasta! Cooked perfectly al dente and arrived steaming hot in 22 mins.',
-      time: '18m ago',
-    },
-    {
-      id: 'r2',
-      customer: 'Mark Z.',
-      rating: 5,
-      dish: 'Woodfired Pizza Diavola',
-      comment: 'Crispy blistered crust and premium spicy salami. Best authentic pizza in Malta hands down.',
-      time: '1h ago',
-    },
-    {
-      id: 'r3',
-      customer: 'Chiara M.',
-      rating: 4,
-      dish: 'Burrata Pugliese',
-      comment: 'Fresh creamy burrata with sweet heirloom tomatoes. Packaging was super secure.',
-      time: '3h ago',
-    },
-  ];
+  // Dynamically derive recent orders from activeOrders
+  const recentOrders = useMemo(() => {
+    return activeOrders.slice(0, 5).map((o) => {
+      const summary = o.items.map((it) => `${it.quantity}x ${it.name}`).join(', ');
+      return {
+        id: o.formattedBookingId || `#GZ-${o.id.slice(0, 6)}`,
+        customer: o.customerName || 'Customer',
+        phone: o.customerPhone || 'Not provided',
+        items: summary || 'Kitchen Order',
+        amount: o.totalAmount,
+        status: o.status,
+        time: new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        channel: o.driverName ? `Courier: ${o.driverName}` : 'App Delivery',
+      };
+    });
+  }, [activeOrders]);
 
-  // Live Activity Log
-  const liveActivity = [
-    { id: 'a1', text: 'New order #GZ-FG-98A3 received from Martina Borg', time: 'Just now', type: 'order' },
-    { id: 'a2', text: 'Driver Marco G. arrived for pickup #GZ-FG-98A2', time: '3 mins ago', type: 'driver' },
-    { id: 'a3', text: 'Chef marked Black Truffle Tagliolini batch ready', time: '7 mins ago', type: 'kitchen' },
-    { id: 'a4', text: 'Order #GZ-FG-98A1 moved to PREPARING station', time: '12 mins ago', type: 'order' },
-    { id: 'a5', text: 'Weekly settlement statement generated: €2,480.15', time: '2 hrs ago', type: 'payment' },
-  ];
+  // Customer Reviews derived dynamically from completed orders with ratings
+  const recentReviews = useMemo(() => {
+    const list: any[] = [];
+    completedOrders.forEach((o: any) => {
+      if (o.rating || o.orderRating) {
+        const r = o.rating || o.orderRating;
+        list.push({
+          id: r.id || o.id,
+          customer: o.customerName || 'Verified Diner',
+          rating: Number(r.rating || r.businessRating || 5),
+          dish: (o.items || [])[0]?.name || 'Menu Selection',
+          comment: r.comment || r.feedback || 'Delicious meal and prompt delivery.',
+          time: new Date(r.createdAt || o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        });
+      }
+    });
+    return list.slice(0, 3);
+  }, [completedOrders]);
+
+  // Live Activity Log derived dynamically from active orders
+  const liveActivity = useMemo(() => {
+    return activeOrders.slice(0, 5).map((o, idx) => ({
+      id: `act-${o.id}-${idx}`,
+      text: o.status === 'READY_FOR_PICKUP'
+        ? `Order ${o.formattedBookingId || o.id.slice(0, 6)} is ready at pickup counter`
+        : o.status === 'PREPARING'
+        ? `Order ${o.formattedBookingId || o.id.slice(0, 6)} is being prepared in kitchen`
+        : o.driverName
+        ? `Courier ${o.driverName} assigned to order ${o.formattedBookingId || o.id.slice(0, 6)}`
+        : `New order ${o.formattedBookingId || o.id.slice(0, 6)} received from ${o.customerName || 'Customer'}`,
+      time: new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      type: o.status === 'READY_FOR_PICKUP' ? 'kitchen' : o.driverName ? 'driver' : 'order',
+    }));
+  }, [activeOrders]);
 
   return (
     <div className="space-y-6 pb-20">
@@ -775,27 +791,33 @@ export default function RestaurantDashboardPage() {
           </div>
 
           <div className="space-y-3.5 py-1">
-            {topSellingDishes.map((dish, i) => (
-              <div key={dish.name} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-white flex items-center gap-2">
-                    <span className="text-zinc-500 text-[11px] font-mono">#{i + 1}</span>
-                    {dish.name}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-zinc-400">{dish.orders} sold</span>
-                    <span className="font-bold text-[#FCD223]">€{dish.revenue.toFixed(2)}</span>
+            {topSellingDishes.length === 0 ? (
+              <div className="rounded-xl border border-white/5 bg-[#18181B] p-6 text-center text-zinc-500 text-xs">
+                No food sales recorded yet. Completed customer orders will populate top selling items.
+              </div>
+            ) : (
+              topSellingDishes.map((dish, i) => (
+                <div key={dish.name} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-white flex items-center gap-2">
+                      <span className="text-zinc-500 text-[11px] font-mono">#{i + 1}</span>
+                      {dish.name}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-zinc-400">{dish.orders} sold</span>
+                      <span className="font-bold text-[#FCD223]">€{dish.revenue.toFixed(2)}</span>
+                    </div>
+                  </div>
+                  {/* Horizontal Progress Bar */}
+                  <div className="h-2 w-full rounded-full bg-zinc-800 overflow-hidden">
+                    <div
+                      style={{ width: `${dish.pct}%` }}
+                      className="h-full rounded-full bg-gradient-to-r from-amber-500 to-[#FCD223] transition-all duration-500"
+                    />
                   </div>
                 </div>
-                {/* Horizontal Progress Bar */}
-                <div className="h-2 w-full rounded-full bg-zinc-800 overflow-hidden">
-                  <div
-                    style={{ width: `${dish.pct}%` }}
-                    className="h-full rounded-full bg-gradient-to-r from-amber-500 to-[#FCD223] transition-all duration-500"
-                  />
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -842,50 +864,58 @@ export default function RestaurantDashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {recentOrders.map((order) => (
-                    <tr key={order.id} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="py-3 font-mono font-bold text-white">
-                        {order.id}
-                        <div className="text-[10px] font-sans text-zinc-500">{order.time}</div>
-                      </td>
-                      <td className="py-3">
-                        <p className="font-semibold text-white">{order.customer}</p>
-                        <p className="text-[10px] text-zinc-400">{order.phone}</p>
-                      </td>
-                      <td className="py-3 max-w-[200px]">
-                        <p className="truncate text-zinc-200">{order.items}</p>
-                        <span className="text-[10px] text-zinc-500">{order.channel}</span>
-                      </td>
-                      <td className="py-3 text-right font-bold text-white">
-                        €{order.amount.toFixed(2)}
-                      </td>
-                      <td className="py-3 text-center">
-                        <span
-                          className={cn(
-                            'inline-block px-2.5 py-1 rounded-full text-[10px] font-bold',
-                            order.status === 'NEW'
-                              ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30 animate-pulse'
-                              : order.status === 'PREPARING'
-                              ? 'bg-blue-500/10 text-blue-400 border border-blue-500/30'
-                              : order.status === 'READY_FOR_PICKUP'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                              : 'bg-zinc-800 text-zinc-400'
-                          )}
-                        >
-                          {order.status.replace(/_/g, ' ')}
-                        </span>
-                      </td>
-                      <td className="py-3 text-right">
-                        <Link
-                          href="/restaurants/orders"
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-[#FCD223] hover:text-[#FCD223] transition-colors"
-                        >
-                          <Eye className="h-3 w-3" />
-                          View
-                        </Link>
+                  {recentOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-zinc-500">
+                        No active orders at this time. Incoming customer orders will appear here automatically.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    recentOrders.map((order) => (
+                      <tr key={order.id} className="hover:bg-white/[0.02] transition-colors">
+                        <td className="py-3 font-mono font-bold text-white">
+                          {order.id}
+                          <div className="text-[10px] font-sans text-zinc-500">{order.time}</div>
+                        </td>
+                        <td className="py-3">
+                          <p className="font-semibold text-white">{order.customer}</p>
+                          <p className="text-[10px] text-zinc-400">{order.phone}</p>
+                        </td>
+                        <td className="py-3 max-w-[200px]">
+                          <p className="truncate text-zinc-200">{order.items}</p>
+                          <span className="text-[10px] text-zinc-500">{order.channel}</span>
+                        </td>
+                        <td className="py-3 text-right font-bold text-white">
+                          €{order.amount.toFixed(2)}
+                        </td>
+                        <td className="py-3 text-center">
+                          <span
+                            className={cn(
+                              'inline-block px-2.5 py-1 rounded-full text-[10px] font-bold',
+                              order.status === 'NEW'
+                                ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30 animate-pulse'
+                                : order.status === 'PREPARING'
+                                ? 'bg-blue-500/10 text-blue-400 border border-blue-500/30'
+                                : order.status === 'READY_FOR_PICKUP'
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                                : 'bg-zinc-800 text-zinc-400'
+                            )}
+                          >
+                            {order.status.replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="py-3 text-right">
+                          <Link
+                            href="/restaurants/orders"
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-[#FCD223] hover:text-[#FCD223] transition-colors"
+                          >
+                            <Eye className="h-3 w-3" />
+                            View
+                          </Link>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -965,28 +995,34 @@ export default function RestaurantDashboardPage() {
             </div>
 
             <div className="space-y-3.5">
-              {recentReviews.map((rev) => (
-                <div key={rev.id} className="rounded-xl border border-white/5 bg-[#18181B]/70 p-3 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">{rev.customer}</span>
-                    <div className="flex items-center gap-0.5">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={cn(
-                            'h-3 w-3',
-                            i < rev.rating ? 'text-yellow-400 fill-yellow-400' : 'text-zinc-600'
-                          )}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <p className="text-[10px] text-zinc-400 font-medium">Dish: {rev.dish}</p>
-                  <p className="text-xs text-zinc-300 italic">"{rev.comment}"</p>
-                  <span className="text-[10px] text-zinc-500 block">{rev.time}</span>
+              {recentReviews.length === 0 ? (
+                <div className="rounded-xl border border-white/5 bg-[#18181B] p-6 text-center text-zinc-500 text-xs">
+                  No customer reviews yet. Verified customer reviews will appear here.
                 </div>
-              ))}
+              ) : (
+                recentReviews.map((rev) => (
+                  <div key={rev.id} className="rounded-xl border border-white/5 bg-[#18181B]/70 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-white">{rev.customer}</span>
+                      <div className="flex items-center gap-0.5">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={cn(
+                              'h-3 w-3',
+                              i < rev.rating ? 'text-yellow-400 fill-yellow-400' : 'text-zinc-600'
+                            )}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] text-zinc-400 font-medium">Dish: {rev.dish}</p>
+                    <p className="text-xs text-zinc-300 italic">"{rev.comment}"</p>
+                    <span className="text-[10px] text-zinc-500 block">{rev.time}</span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -1001,13 +1037,19 @@ export default function RestaurantDashboardPage() {
             </div>
 
             <div className="relative pl-4 space-y-4 border-l border-zinc-800">
-              {liveActivity.map((act) => (
-                <div key={act.id} className="relative group">
-                  <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#121214] bg-[#FCD223]" />
-                  <p className="text-xs text-zinc-300 leading-snug">{act.text}</p>
-                  <span className="text-[10px] text-zinc-500">{act.time}</span>
+              {liveActivity.length === 0 ? (
+                <div className="p-4 text-center text-zinc-500 text-xs">
+                  No recent activity. Incoming tickets and courier handovers will stream here.
                 </div>
-              ))}
+              ) : (
+                liveActivity.map((act) => (
+                  <div key={act.id} className="relative group">
+                    <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#121214] bg-[#FCD223]" />
+                    <p className="text-xs text-zinc-300 leading-snug">{act.text}</p>
+                    <span className="text-[10px] text-zinc-500">{act.time}</span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>

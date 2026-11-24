@@ -74,7 +74,7 @@ export const ROUTES = {
   AIRPORT_TRANSFERS_SUBSCRIPTION: '/airport-transfers/subscription',
   AIRPORT_TRANSFERS_REVIEWS: '/airport-transfers/reviews',
   RESTAURANTS_DASHBOARD: '/restaurants/dashboard',
-  RESTAURANTS_PROFILE: '/restaurants/profile',
+  RESTAURANTS_PROFILE: '/settings',
   RESTAURANTS_CATEGORIES: '/restaurants/menu/categories',
   RESTAURANTS_FOOD_ITEMS: '/restaurants/menu',
   RESTAURANTS_ADDONS: '/restaurants/menu/addons',
@@ -86,7 +86,7 @@ export const ROUTES = {
   RESTAURANTS_ANALYTICS: '/restaurants/analytics',
   RESTAURANTS_SETTINGS: '/restaurants/settings',
   GROCERY_STORES_DASHBOARD: '/grocery-stores/dashboard',
-  GROCERY_STORES_PROFILE: '/grocery-stores/profile',
+  GROCERY_STORES_PROFILE: '/settings',
   GROCERY_STORES_CATEGORIES: '/grocery-stores/categories',
   GROCERY_STORES_PRODUCTS: '/grocery-stores/products',
   GROCERY_STORES_VARIANTS: '/grocery-stores/variants',
@@ -99,7 +99,6 @@ export const ROUTES = {
 
 export const SIDEBAR_ITEMS = [
   { label: 'Dashboard', href: '/restaurants/dashboard', icon: LayoutDashboard, module: 'RESTAURANT' },
-  { label: 'Restaurant Profile', href: '/restaurants/profile', icon: Store, module: 'RESTAURANT' },
   { label: 'Menu Categories', href: '/restaurants/menu/categories', icon: FolderPlus, module: 'RESTAURANT' },
   { label: 'Food Items', href: '/restaurants/menu', icon: Utensils, module: 'RESTAURANT' },
   { label: 'Add-ons', href: '/restaurants/menu/addons', icon: Sliders, module: 'RESTAURANT' },
@@ -111,7 +110,6 @@ export const SIDEBAR_ITEMS = [
   { label: 'Reports & Analytics', href: '/restaurants/analytics', icon: BarChart3, module: 'RESTAURANT' },
 
   { label: 'Dashboard', href: '/grocery-stores/dashboard', icon: LayoutDashboard, module: 'GROCERY_STORE' },
-  { label: 'Store Profile', href: '/grocery-stores/profile', icon: Store, module: 'GROCERY_STORE' },
   { label: 'Aisles & Categories', href: '/grocery-stores/categories', icon: FolderPlus, module: 'GROCERY_STORE' },
   { label: 'Grocery Products', href: '/grocery-stores/products', icon: ShoppingBag, module: 'GROCERY_STORE' },
   { label: 'Product Variants', href: '/grocery-stores/variants', icon: Layers, module: 'GROCERY_STORE' },

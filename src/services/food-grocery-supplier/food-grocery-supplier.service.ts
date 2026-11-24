@@ -43,6 +43,14 @@ export interface SupplierProfileResponse {
     categoryCount: number;
     productCount: number;
     imageUrl?: string;
+    cuisines?: string[] | string;
+    departments?: string;
+    description?: string;
+    minimumOrder?: number;
+    deliveryFee?: number;
+    estimatedDeliveryTime?: string;
+    offerText?: string;
+    [key: string]: any;
   };
   stats: {
     todayOrders: number;
@@ -82,6 +90,7 @@ export interface SupplierVariant {
 export interface SupplierModifierOption {
   id: string;
   name: string;
+  price?: number;
   priceAdjustment: number;
   isAvailable: boolean;
   isDefault?: boolean;
@@ -181,10 +190,30 @@ class FoodGrocerySupplierService {
     return res.data;
   }
 
-  async updatePreparation(orderId: string, stage: 'preparing' | 'ready', minutes?: number): Promise<any> {
+  async updatePreparation(
+    orderId: string,
+    stage: 'preparing' | 'ready' | string,
+    minutes?: number
+  ): Promise<any> {
+    let status = 'PREPARING';
+    if (stage === 'ready' || stage === 'READY_FOR_PICKUP') {
+      status = 'READY_FOR_PICKUP';
+    } else if (stage === 'picking' || stage === 'PICKING_ITEMS') {
+      status = 'PICKING_ITEMS';
+    } else if (stage === 'packing' || stage === 'PACKING') {
+      status = 'PACKING';
+    }
     const res = await apiClient.post(`/food-grocery/supplier/orders/${orderId}/preparation`, {
+      status,
       stage,
       estimatedPreparationMinutes: minutes ?? 20,
+    });
+    return res.data;
+  }
+
+  async confirmHandover(orderId: string, pin?: string): Promise<any> {
+    const res = await apiClient.post(`/food-grocery/supplier/orders/${orderId}/handover`, {
+      pin,
     });
     return res.data;
   }
@@ -295,6 +324,26 @@ class FoodGrocerySupplierService {
     const res = await apiClient.patch(
       `/food-grocery/supplier/menu/items/${productId}/variants/${variantId}/status`,
       { isActive },
+    );
+    return res.data;
+  }
+
+  // ── Addon Actions ──────────────────────────────────
+  async saveProductAddons(
+    productId: string,
+    addons: Array<{ id?: string; name: string; price: number; isAvailable?: boolean; isDefault?: boolean }>,
+  ): Promise<any> {
+    const res = await apiClient.post(
+      `/food-grocery/supplier/menu/items/${productId}/addons`,
+      { addons },
+    );
+    return res.data;
+  }
+
+  async toggleAddonAvailability(optionId: string, isAvailable: boolean): Promise<any> {
+    const res = await apiClient.patch(
+      `/food-grocery/supplier/menu/addons/${optionId}/availability`,
+      { isAvailable },
     );
     return res.data;
   }

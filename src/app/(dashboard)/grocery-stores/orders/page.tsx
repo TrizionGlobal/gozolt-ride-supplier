@@ -86,171 +86,12 @@ export default function GroceryOrdersPage() {
     }
   };
 
-  const FALLBACK_GROCERY_ORDERS: SupplierOrder[] = [
-    {
-      id: 'ord-gr-5011',
-      formattedBookingId: '#GZ-GR-5011',
-      status: 'AWAITING_SUPPLIER',
-      paymentMethod: 'ONLINE_CARD',
-      paymentStatus: 'PAID',
-      subtotal: 28.45,
-      totalAmount: 31.95,
-      pickupPin: '4289',
-      createdAt: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
-      customerName: 'Alexander Borg',
-      customerPhone: '+356 9912 3456',
-      deliveryAddress: { formattedAddress: '14 Tower Road, Sliema' },
-      items: [
-        {
-          id: 'it-1',
-          name: 'Fresh Organic Whole Milk 1L',
-          quantity: 2,
-          unitPrice: 1.85,
-          lineTotal: 3.70,
-          instructions: 'Check latest expiry date on shelf',
-        },
-        {
-          id: 'it-2',
-          name: 'Hass Avocados (Pack of 4)',
-          quantity: 1,
-          unitPrice: 3.90,
-          lineTotal: 3.90,
-          instructions: 'Please select ripe ready to eat if possible',
-        },
-        {
-          id: 'it-3',
-          name: 'Artisan Country Sourdough Loaf',
-          quantity: 1,
-          unitPrice: 2.75,
-          lineTotal: 2.75,
-        },
-        {
-          id: 'it-4',
-          name: 'Cold-Pressed Extra Virgin Olive Oil 750ml',
-          quantity: 1,
-          unitPrice: 9.80,
-          lineTotal: 9.80,
-        },
-        {
-          id: 'it-5',
-          name: 'Free-Range Organic Eggs (10-Pack)',
-          quantity: 2,
-          unitPrice: 3.40,
-          lineTotal: 6.80,
-        },
-      ],
-    },
-    {
-      id: 'ord-gr-5010',
-      formattedBookingId: '#GZ-GR-5010',
-      status: 'PREPARING',
-      paymentMethod: 'ONLINE_CARD',
-      paymentStatus: 'PAID',
-      subtotal: 42.60,
-      totalAmount: 46.10,
-      pickupPin: '8104',
-      createdAt: new Date(Date.now() - 14 * 60 * 1000).toISOString(),
-      customerName: 'Sarah Mifsud',
-      customerPhone: '+356 7988 1234',
-      deliveryAddress: { formattedAddress: '88 Republic Street, Valletta' },
-      driverName: 'Marco Galea',
-      driverPhone: '+356 7744 5566',
-      items: [
-        {
-          id: 'it-6',
-          name: 'Natural Sparkling Mineral Water (6x1L)',
-          quantity: 2,
-          unitPrice: 4.80,
-          lineTotal: 9.60,
-        },
-        {
-          id: 'it-7',
-          name: 'Bronze-Die Penne Rigate 500g',
-          quantity: 4,
-          unitPrice: 1.65,
-          lineTotal: 6.60,
-        },
-        {
-          id: 'it-8',
-          name: 'San Marzano Tomato Passata 700g',
-          quantity: 3,
-          unitPrice: 2.20,
-          lineTotal: 6.60,
-        },
-        {
-          id: 'it-9',
-          name: 'Fresh Parmigiano-Reggiano Wedge 250g',
-          quantity: 1,
-          unitPrice: 7.80,
-          lineTotal: 7.80,
-        },
-        {
-          id: 'it-10',
-          name: 'Roasted Mediterranean Almonds 200g',
-          quantity: 2,
-          unitPrice: 3.25,
-          lineTotal: 6.50,
-        },
-      ],
-    },
-    {
-      id: 'ord-gr-5009',
-      formattedBookingId: '#GZ-GR-5009',
-      status: 'READY_FOR_PICKUP',
-      paymentMethod: 'APPLE_PAY',
-      paymentStatus: 'PAID',
-      subtotal: 18.20,
-      totalAmount: 20.70,
-      pickupPin: '9312',
-      createdAt: new Date(Date.now() - 25 * 60 * 1000).toISOString(),
-      customerName: 'Kirsten Vella',
-      customerPhone: '+356 9933 7711',
-      deliveryAddress: { formattedAddress: '22 The Strand, Sliema' },
-      driverName: 'Liam Busuttil',
-      driverPhone: '+356 7900 1122',
-      items: [
-        {
-          id: 'it-11',
-          name: 'Fresh Organic Whole Milk 1L',
-          quantity: 1,
-          unitPrice: 1.85,
-          lineTotal: 1.85,
-        },
-        {
-          id: 'it-12',
-          name: 'Fresh Orange Juice Cold-Pressed 1L',
-          quantity: 2,
-          unitPrice: 3.60,
-          lineTotal: 7.20,
-        },
-        {
-          id: 'it-13',
-          name: 'Artisan Country Sourdough Loaf',
-          quantity: 1,
-          unitPrice: 2.75,
-          lineTotal: 2.75,
-        },
-        {
-          id: 'it-14',
-          name: 'Salted Farmhouse Butter 250g',
-          quantity: 2,
-          unitPrice: 3.20,
-          lineTotal: 6.40,
-        },
-      ],
-    },
-  ];
-
   const loadOrders = async () => {
     try {
       const data = await foodGrocerySupplierService.getOrders();
-      if (data && data.length > 0) {
-        setOrders(data);
-      } else {
-        setOrders(FALLBACK_GROCERY_ORDERS);
-      }
-    } catch {
-      setOrders(FALLBACK_GROCERY_ORDERS);
+      setOrders(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Failed to load grocery orders:', err);
     } finally {
       setIsLoading(false);
     }
@@ -258,9 +99,52 @@ export default function GroceryOrdersPage() {
 
   useEffect(() => {
     loadOrders();
-    const interval = setInterval(loadOrders, 10000);
-    return () => clearInterval(interval);
-  }, []);
+    const interval = setInterval(loadOrders, 8000);
+
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+    try {
+      const socket: Socket = io(`${backendUrl}/supplier`, {
+        path: '/socket.io/',
+        transports: ['websocket'],
+        reconnectionAttempts: 5,
+        reconnectionDelay: 3000,
+      });
+
+      socketRef.current = socket;
+
+      socket.on('connect', () => {
+        setIsSocketConnected(true);
+      });
+
+      socket.on('disconnect', () => {
+        setIsSocketConnected(false);
+      });
+
+      socket.on('order:new', (order: any) => {
+        playChime();
+        toast.info('New Grocery Order Received!', {
+          description: `Order #${order?.formattedBookingId || order?.orderReference || ''} received.`,
+        });
+        loadOrders();
+      });
+
+      socket.on('supplier:refresh', () => {
+        loadOrders();
+      });
+
+      socket.on('restaurant:order:status', () => {
+        loadOrders();
+      });
+
+      return () => {
+        clearInterval(interval);
+        socket.disconnect();
+        socketRef.current = null;
+      };
+    } catch {
+      return () => clearInterval(interval);
+    }
+  }, [soundEnabled]);
 
   // Filtered orders
   const filteredOrders = orders.filter((o) => {

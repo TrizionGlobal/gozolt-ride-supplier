@@ -45,23 +45,59 @@ export function CompanyProfileTab() {
   const { user, setUser } = useAuthStore();
 
   useEffect(() => {
-    if (user) {
-      setForm({
-        companyName: user.companyName || '',
-        registrationNumber: user.registrationNo || '',
-        vatNumber: user.vatNumber || '',
-        email: user.email || '',
-        phone: user.contactPhone || '',
-        address: user.address || '',
-        city: user.city || '',
-        country: user.country || '',
-        postalCode: user.postalCode || '',
+    let isMounted = true;
+    const loadProfile = async () => {
+      try {
+        const data = await settingsService.getCompanyProfile();
+        if (isMounted && data && (data as any).id) {
+          const s = data as any;
+          setForm({
+            companyName: s.companyName || user?.companyName || '',
+            registrationNumber: s.registrationNo || user?.registrationNo || '',
+            vatNumber: s.vatNumber || user?.vatNumber || '',
+            email: s.email || user?.email || '',
+            phone: s.contactPhone || user?.contactPhone || '',
+            address: s.address || user?.address || '',
+            city: s.city || user?.city || '',
+            country: s.country || user?.country || '',
+            postalCode: s.postalCode || user?.postalCode || '',
+            latitude: s.latitude !== undefined && s.latitude !== null ? Number(s.latitude) : (user?.latitude ? Number(user.latitude) : null),
+            longitude: s.longitude !== undefined && s.longitude !== null ? Number(s.longitude) : (user?.longitude ? Number(user.longitude) : null),
+            defaultDriverCommission: s.defaultDriverCommission || user?.defaultDriverCommission || 0,
+            logoUrl: s.logoUrl || user?.logoUrl || '',
+          });
+          setIsLoading(false);
+          return;
+        }
+      } catch (err) {
+        console.error('Failed to load company profile from API:', err);
+      }
 
-        defaultDriverCommission: user.defaultDriverCommission || 0,
-        logoUrl: user.logoUrl || '',
-      });
-      setIsLoading(false);
-    }
+      if (isMounted && user) {
+        setForm({
+          companyName: user.companyName || '',
+          registrationNumber: user.registrationNo || '',
+          vatNumber: user.vatNumber || '',
+          email: user.email || '',
+          phone: user.contactPhone || '',
+          address: user.address || '',
+          city: user.city || '',
+          country: user.country || '',
+          postalCode: user.postalCode || '',
+          latitude: user.latitude !== undefined && user.latitude !== null ? Number(user.latitude) : null,
+          longitude: user.longitude !== undefined && user.longitude !== null ? Number(user.longitude) : null,
+          defaultDriverCommission: user.defaultDriverCommission || 0,
+          logoUrl: user.logoUrl || '',
+        });
+        setIsLoading(false);
+      }
+    };
+
+    loadProfile();
+
+    return () => {
+      isMounted = false;
+    };
   }, [user]);
 
   const handleChange = (field: keyof CompanyProfile, value: any) => {
@@ -308,19 +344,30 @@ export function CompanyProfileTab() {
       </div>
 
 
-      {(user?.registeredService === 'CAR_RENTAL' || user?.registeredService === 'RENTAL' || user?.registeredService === 'BIKE_RENTAL' || user?.registeredService === 'AIRPORT_TRANSFER') && (
+      {(user?.registeredService === 'CAR_RENTAL' ||
+        user?.registeredService === 'RENTAL' ||
+        user?.registeredService === 'BIKE_RENTAL' ||
+        user?.registeredService === 'AIRPORT_TRANSFER' ||
+        user?.registeredService === 'RESTAURANT' ||
+        user?.registeredService === 'GROCERY_STORE') && (
         <div className="mt-8">
           <label className="mb-2 block text-sm font-medium text-[#A1A1AA]">
-            Company Map Location (Pinpoint for Distance Calculation)
+            {user?.registeredService === 'RESTAURANT'
+              ? 'Restaurant Map Location (Pinpoint for Distance & Delivery Calculation)'
+              : user?.registeredService === 'GROCERY_STORE'
+              ? 'Store Map Location (Pinpoint for Distance & Delivery Calculation)'
+              : 'Company Map Location (Pinpoint for Distance Calculation)'}
           </label>
-          <LocationPicker
-            latitude={form.latitude}
-            longitude={form.longitude}
-            onChange={(lat, lng) => {
-              handleChange('latitude', lat);
-              handleChange('longitude', lng);
-            }}
-          />
+          <div className="border border-[#27272A] rounded-lg overflow-hidden">
+            <LocationPicker
+              latitude={form.latitude}
+              longitude={form.longitude}
+              onChange={(lat, lng) => {
+                handleChange('latitude', lat);
+                handleChange('longitude', lng);
+              }}
+            />
+          </div>
         </div>
       )}
 

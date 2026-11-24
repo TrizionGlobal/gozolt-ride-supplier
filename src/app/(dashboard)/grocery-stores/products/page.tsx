@@ -69,158 +69,13 @@ export interface GroceryProduct {
   imageUrl: string;
 }
 
-const DEFAULT_GROCERY_PRODUCTS: GroceryProduct[] = [
-  {
-    id: 'prod-1',
-    name: 'Fresh Organic Whole Milk 1L',
-    sku: 'GZ-DRY-1001',
-    barcode: '800123456781',
-    category: 'Dairy, Eggs & Fresh Cheeses',
-    categoryId: 'aisle-2',
-    description: 'Farm-fresh pasteurized whole milk from grass-fed cows. Chilled daily.',
-    unitPrice: 1.85,
-    unitMeasure: '1 Litre bottle',
-    stockCount: 42,
-    isAvailable: true,
-    isPopular: true,
-    isOrganic: true,
-    isVegan: false,
-    isGlutenFree: true,
-    imageUrl: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=400&q=80',
-  },
-  {
-    id: 'prod-2',
-    name: 'Hass Avocados (Pack of 4)',
-    sku: 'GZ-PRD-2004',
-    barcode: '800123456782',
-    category: 'Fresh Fruits & Vegetables',
-    categoryId: 'aisle-1',
-    description: 'Ready-to-eat creamy Mediterranean Hass avocados. High in good fats.',
-    unitPrice: 3.90,
-    unitMeasure: 'Pack of 4',
-    stockCount: 18,
-    isAvailable: true,
-    isPopular: true,
-    isOrganic: true,
-    isVegan: true,
-    isGlutenFree: true,
-    imageUrl: 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?w=400&q=80',
-  },
-  {
-    id: 'prod-3',
-    name: 'Artisan Country Sourdough Loaf',
-    sku: 'GZ-BKY-3001',
-    barcode: '800123456783',
-    category: 'Artisan Bakery & Morning Bread',
-    categoryId: 'aisle-3',
-    description: 'Slow-fermented 36-hour sourdough boule with a crisp blistered crust.',
-    unitPrice: 2.75,
-    unitMeasure: '500g Boule',
-    stockCount: 14,
-    isAvailable: true,
-    isPopular: true,
-    isOrganic: false,
-    isVegan: true,
-    isGlutenFree: false,
-    imageUrl: 'https://images.unsplash.com/photo-1589367920969-ab8e050bbb04?w=400&q=80',
-  },
-  {
-    id: 'prod-4',
-    name: 'Cold-Pressed Extra Virgin Olive Oil',
-    sku: 'GZ-PNT-4001',
-    barcode: '800123456784',
-    category: 'Pantry, Pasta & Extra Virgin Olive Oils',
-    categoryId: 'aisle-4',
-    description: 'Single-estate first cold-pressed Sicilian olive oil with peppery herbal notes.',
-    unitPrice: 9.80,
-    unitMeasure: '750ml Dark Glass',
-    stockCount: 26,
-    isAvailable: true,
-    isPopular: false,
-    isOrganic: true,
-    isVegan: true,
-    isGlutenFree: true,
-    imageUrl: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=400&q=80',
-  },
-  {
-    id: 'prod-5',
-    name: 'Free-Range Organic Eggs (10-Pack)',
-    sku: 'GZ-DRY-1005',
-    barcode: '800123456785',
-    category: 'Dairy, Eggs & Fresh Cheeses',
-    categoryId: 'aisle-2',
-    description: 'Grade A fresh eggs from pasture-raised Maltese free-range hens.',
-    unitPrice: 3.40,
-    unitMeasure: 'Carton of 10',
-    stockCount: 35,
-    isAvailable: true,
-    isPopular: true,
-    isOrganic: true,
-    isVegan: false,
-    isGlutenFree: true,
-    imageUrl: 'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=400&q=80',
-  },
-  {
-    id: 'prod-6',
-    name: 'Bronze-Die Penne Rigate 500g',
-    sku: 'GZ-PNT-4008',
-    barcode: '800123456786',
-    category: 'Pantry, Pasta & Extra Virgin Olive Oils',
-    categoryId: 'aisle-4',
-    description: '100% Italian durum wheat semolina extruded through traditional bronze dies.',
-    unitPrice: 1.65,
-    unitMeasure: '500g Bag',
-    stockCount: 60,
-    isAvailable: true,
-    isPopular: false,
-    isOrganic: false,
-    isVegan: true,
-    isGlutenFree: false,
-    imageUrl: 'https://images.unsplash.com/photo-1621996346565-e3d5d6281744?w=400&q=80',
-  },
-  {
-    id: 'prod-7',
-    name: 'Natural Sparkling Mineral Water (6x1L)',
-    sku: 'GZ-BEV-5002',
-    barcode: '800123456787',
-    category: 'Beverages, Spring Water & Juices',
-    categoryId: 'aisle-5',
-    description: 'Crisp mountain spring sparkling water bottled at the natural Alpine source.',
-    unitPrice: 4.80,
-    unitMeasure: '6x 1L Bottles',
-    stockCount: 22,
-    isAvailable: true,
-    isPopular: false,
-    isOrganic: false,
-    isVegan: true,
-    isGlutenFree: true,
-    imageUrl: 'https://images.unsplash.com/photo-1560023907-5f339617ea30?w=400&q=80',
-  },
-  {
-    id: 'prod-8',
-    name: 'Roasted Mediterranean Almonds 200g',
-    sku: 'GZ-SNK-6003',
-    barcode: '800123456788',
-    category: 'Snacks, Roasted Nuts & Confectionery',
-    categoryId: 'aisle-6',
-    description: 'Dry roasted with Gozo sea salt and cold-pressed olive oil.',
-    unitPrice: 3.25,
-    unitMeasure: '200g Pouch',
-    stockCount: 0,
-    isAvailable: false,
-    isPopular: false,
-    isOrganic: true,
-    isVegan: true,
-    isGlutenFree: true,
-    imageUrl: 'https://images.unsplash.com/photo-1508061253366-f7da158b6d46?w=400&q=80',
-  },
-];
+const DEFAULT_GROCERY_PRODUCTS: GroceryProduct[] = [];
 
 function GroceryProductsContent() {
   const searchParams = useSearchParams();
   const categoryParam = searchParams.get('category');
 
-  const [products, setProducts] = useState<GroceryProduct[]>(DEFAULT_GROCERY_PRODUCTS);
+  const [products, setProducts] = useState<GroceryProduct[]>([]);
   const [categories, setCategories] = useState<string[]>([
     'All Aisles',
     'Fresh Fruits & Vegetables',
@@ -242,7 +97,7 @@ function GroceryProductsContent() {
   }, [categoryParam]);
   const [stockFilter, setStockFilter] = useState<'ALL' | 'IN_STOCK' | 'OUT_OF_STOCK'>('ALL');
   const [viewMode, setViewMode] = useState<'GRID' | 'TABLE'>('GRID');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Modal States
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -303,36 +158,46 @@ function GroceryProductsContent() {
     reader.readAsDataURL(file);
   };
 
-  // Load from backend if available
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const menu = await foodGrocerySupplierService.getMenu();
-        if (menu?.items && menu.items.length > 0) {
-          const mapped: GroceryProduct[] = menu.items.map((it) => ({
-            id: it.id,
-            name: it.name,
-            sku: it.sku || `GZ-PRD-${it.id.slice(0, 4)}`,
-            barcode: '80012345' + Math.floor(1000 + Math.random() * 9000),
-            category: it.category || 'Pantry, Pasta & Extra Virgin Olive Oils',
-            categoryId: it.categoryId || 'aisle-4',
-            description: it.description || '',
-            unitPrice: it.basePrice || 2.5,
-            unitMeasure: '1 Unit',
-            stockCount: it.isAvailable ? 30 : 0,
-            isAvailable: it.isAvailable,
-            isPopular: it.isPopular || false,
-            isOrganic: false,
-            isVegan: it.isVegan || false,
-            isGlutenFree: it.isGlutenFree || false,
-            imageUrl: it.imageUrl || it.images?.[0] || 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=400&q=80',
-          }));
-          setProducts(mapped);
-        }
-      } catch (err) {
-        console.error('Failed to load menu products, using supermarket defaults:', err);
+  // Load from backend dynamically
+  const loadData = async () => {
+    try {
+      setIsLoading(true);
+      const menu = await foodGrocerySupplierService.getMenu();
+      if (menu?.items && menu.items.length > 0) {
+        const mapped: GroceryProduct[] = menu.items.map((it) => ({
+          id: it.id,
+          name: it.name,
+          sku: it.sku || `GZ-PRD-${it.id.slice(0, 4)}`,
+          barcode: '80012345' + Math.floor(1000 + Math.random() * 9000),
+          category: it.category || 'Pantry, Pasta & Extra Virgin Olive Oils',
+          categoryId: it.categoryId || 'aisle-4',
+          description: it.description || '',
+          unitPrice: it.basePrice || 2.5,
+          unitMeasure: '1 Unit',
+          stockCount: it.isAvailable ? 30 : 0,
+          isAvailable: it.isAvailable,
+          isPopular: it.isPopular || false,
+          isOrganic: false,
+          isVegan: it.isVegan || false,
+          isGlutenFree: it.isGlutenFree || false,
+          imageUrl: it.imageUrl || it.images?.[0] || 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=400&q=80',
+        }));
+        setProducts(mapped);
+      } else {
+        setProducts([]);
       }
+      if (menu?.categories && menu.categories.length > 0) {
+        setCategories(['All Aisles', ...menu.categories.map((c) => c.name)]);
+      }
+    } catch (err) {
+      console.error('Failed to load grocery products:', err);
+      setProducts([]);
+    } finally {
+      setIsLoading(false);
     }
+  };
+
+  useEffect(() => {
     loadData();
   }, []);
 
@@ -595,7 +460,7 @@ function GroceryProductsContent() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search product name or barcode..."
               maxLength={60}
-              className="pl-10 bg-[#121214] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
+              className="pl-10 bg-[#121214] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
             />
           </div>
 
@@ -920,7 +785,7 @@ function GroceryProductsContent() {
                   onChange={(e) => setFormName(capitalizeFirst(e.target.value))}
                   maxLength={70}
                   placeholder="Enter Product Name"
-                  className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223]"
+                  className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223] text-xs placeholder:text-xs"
                   required
                 />
               </div>
@@ -934,7 +799,7 @@ function GroceryProductsContent() {
                   onChange={(e) => setFormBarcode(e.target.value)}
                   maxLength={20}
                   placeholder="Enter Barcode / EAN-13"
-                  className="bg-[#18181B] border-white/10 text-white font-mono text-xs rounded-xl focus:border-[#FCD223]"
+                  className="bg-[#18181B] border-white/10 text-white font-mono text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                 />
               </div>
 
@@ -961,10 +826,10 @@ function GroceryProductsContent() {
                 </label>
                 <Input
                   value={formUnitMeasure}
-                  onChange={(e) => setFormUnitMeasure(e.target.value)}
+                  onChange={(e) => setFormUnitMeasure(capitalizeFirst(e.target.value))}
                   maxLength={30}
                   placeholder="Enter Unit / Pack Size"
-                  className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
+                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                 />
               </div>
 
@@ -982,7 +847,7 @@ function GroceryProductsContent() {
                     placeholder="0.00"
                     value={formUnitPrice}
                     onChange={(e) => setFormUnitPrice(e.target.value)}
-                    className="pl-8 bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
+                    className="pl-8 bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                     required
                   />
                 </div>
@@ -999,7 +864,7 @@ function GroceryProductsContent() {
                   placeholder="Enter Stock Units"
                   value={formStockCount}
                   onChange={(e) => setFormStockCount(parseInt(e.target.value) || 0)}
-                  className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
+                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                 />
               </div>
 
@@ -1182,7 +1047,7 @@ function GroceryProductsContent() {
                   onChange={(e) => setFormName(capitalizeFirst(e.target.value))}
                   maxLength={70}
                   placeholder="Enter Product Name"
-                  className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223]"
+                  className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223] text-xs placeholder:text-xs"
                   required
                 />
               </div>
@@ -1196,7 +1061,7 @@ function GroceryProductsContent() {
                   onChange={(e) => setFormBarcode(e.target.value)}
                   maxLength={20}
                   placeholder="Enter Barcode / EAN-13"
-                  className="bg-[#18181B] border-white/10 text-white font-mono text-xs rounded-xl focus:border-[#FCD223]"
+                  className="bg-[#18181B] border-white/10 text-white font-mono text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                 />
               </div>
 
@@ -1223,10 +1088,10 @@ function GroceryProductsContent() {
                 </label>
                 <Input
                   value={formUnitMeasure}
-                  onChange={(e) => setFormUnitMeasure(e.target.value)}
+                  onChange={(e) => setFormUnitMeasure(capitalizeFirst(e.target.value))}
                   maxLength={30}
                   placeholder="Enter Unit / Pack Size"
-                  className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
+                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                 />
               </div>
 
@@ -1244,7 +1109,7 @@ function GroceryProductsContent() {
                     placeholder="0.00"
                     value={formUnitPrice}
                     onChange={(e) => setFormUnitPrice(e.target.value)}
-                    className="pl-8 bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
+                    className="pl-8 bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                     required
                   />
                 </div>
@@ -1261,7 +1126,7 @@ function GroceryProductsContent() {
                   placeholder="Enter Stock Units"
                   value={formStockCount}
                   onChange={(e) => setFormStockCount(parseInt(e.target.value) || 0)}
-                  className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
+                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                 />
               </div>
 

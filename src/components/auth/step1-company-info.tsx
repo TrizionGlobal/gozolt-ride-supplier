@@ -408,10 +408,14 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
           </div>
         )}
 
-        {(selectedService === 'CAR_RENTAL' || selectedService === 'BIKE_RENTAL' || selectedService === 'AIRPORT_TRANSFER') && (
+        {(selectedService === 'CAR_RENTAL' || selectedService === 'BIKE_RENTAL' || selectedService === 'AIRPORT_TRANSFER' || selectedService === 'RESTAURANT' || selectedService === 'GROCERY_STORE') && (
           <div className="mt-4">
             <label className="mb-2 block text-xs text-white">
-              Company Map Location (Pinpoint for Distance Calculation)
+              {selectedService === 'RESTAURANT'
+                ? 'Restaurant Map Location (Pinpoint for Distance & Delivery Calculation)'
+                : selectedService === 'GROCERY_STORE'
+                ? 'Store Map Location (Pinpoint for Distance & Delivery Calculation)'
+                : 'Company Map Location (Pinpoint for Distance Calculation)'}
             </label>
             <div className="border border-[#27272A] rounded-lg overflow-hidden">
               <LocationPicker

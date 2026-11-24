@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
+import { foodGrocerySupplierService } from '@/services/food-grocery-supplier/food-grocery-supplier.service';
 import {
   Plus,
   Search,
@@ -40,67 +41,57 @@ export interface FoodAddon {
   isAvailable: boolean;
 }
 
-const AVAILABLE_FOOD_ITEMS = [
-  { id: 'dish-biryani', name: 'Royal Hyderabadi Chicken Dum Biryani', category: 'Biryani & Rice' },
-  { id: 'dish-1', name: 'Truffle Mushroom Tagliolini', category: 'Pasta' },
-  { id: 'dish-2', name: 'Woodfired Pizza Diavola', category: 'Pizza' },
-  { id: 'dish-3', name: 'Pizza Margherita D.O.P.', category: 'Pizza' },
-  { id: 'dish-4', name: 'The Gozolt Prime Angus Smashed Burger', category: 'Burgers' },
-  { id: 'dish-5', name: 'Burrata Pugliese & Prosciutto San Daniele', category: 'Starters' },
-  { id: 'dish-6', name: 'Homemade Tiramisu al Mascarpone', category: 'Desserts' },
-  { id: 'dish-7', name: 'Artisan Sicilian Cannoli', category: 'Desserts' },
-  { id: 'dish-8', name: 'San Pellegrino Sparkling Blood Orange', category: 'Beverages' },
-  { id: 'dish-9', name: 'Italian Aperol Spritz 0.0%', category: 'Beverages' },
-  { id: 'dish-10', name: 'Caesar Salad with Crispy Pancetta', category: 'Salads' },
-  { id: 'dish-11', name: 'Pollo alla Parmigiana Classic', category: 'Main Course' },
-  { id: 'dish-12', name: 'Truffle Fries with Pecorino & Garlic Aioli', category: 'Starters' },
-];
-
-const INITIAL_ADDONS: FoodAddon[] = [
-  // Royal Hyderabadi Chicken Dum Biryani Addons
-  { id: 'add-biryani-1', name: 'Extra Mirchi Ka Salan Gravy', foodItemId: 'dish-biryani', foodItemName: 'Royal Hyderabadi Chicken Dum Biryani', foodItemCategory: 'Biryani & Rice', price: 1.5, isAvailable: true },
-  { id: 'add-biryani-2', name: 'Spiced Mint Raita (Curd Dip)', foodItemId: 'dish-biryani', foodItemName: 'Royal Hyderabadi Chicken Dum Biryani', foodItemCategory: 'Biryani & Rice', price: 1.2, isAvailable: true },
-  { id: 'add-biryani-3', name: 'Extra Boiled Eggs (2 pcs)', foodItemId: 'dish-biryani', foodItemName: 'Royal Hyderabadi Chicken Dum Biryani', foodItemCategory: 'Biryani & Rice', price: 1.8, isAvailable: true },
-  { id: 'add-biryani-4', name: 'Extra Succulent Chicken Dum Piece', foodItemId: 'dish-biryani', foodItemName: 'Royal Hyderabadi Chicken Dum Biryani', foodItemCategory: 'Biryani & Rice', price: 3.5, isAvailable: true },
-  { id: 'add-biryani-5', name: 'Roasted Cashews & Crispy Birista Topping', foodItemId: 'dish-biryani', foodItemName: 'Royal Hyderabadi Chicken Dum Biryani', foodItemCategory: 'Biryani & Rice', price: 2.0, isAvailable: true },
-  { id: 'add-biryani-6', name: 'Gulab Jamun Dessert (2 pcs)', foodItemId: 'dish-biryani', foodItemName: 'Royal Hyderabadi Chicken Dum Biryani', foodItemCategory: 'Biryani & Rice', price: 2.5, isAvailable: true },
-
-  // Woodfired Pizza Diavola Addons
-  { id: 'add-1', name: 'Extra Mozzarella Cheese', foodItemId: 'dish-2', foodItemName: 'Woodfired Pizza Diavola', foodItemCategory: 'Pizza', price: 2.0, isAvailable: true },
-  { id: 'add-2', name: 'Spicy Calabrian Salami', foodItemId: 'dish-2', foodItemName: 'Woodfired Pizza Diavola', foodItemCategory: 'Pizza', price: 2.5, isAvailable: true },
-  { id: 'add-3', name: 'Kalamata Black Olives', foodItemId: 'dish-2', foodItemName: 'Woodfired Pizza Diavola', foodItemCategory: 'Pizza', price: 1.2, isAvailable: true },
-  { id: 'add-4', name: 'Garlic Butter Crust Dip', foodItemId: 'dish-2', foodItemName: 'Woodfired Pizza Diavola', foodItemCategory: 'Pizza', price: 1.0, isAvailable: true },
-
-  // Pizza Margherita Addons
-  { id: 'add-5', name: 'Fresh Buffalo Mozzarella', foodItemId: 'dish-3', foodItemName: 'Pizza Margherita D.O.P.', foodItemCategory: 'Pizza', price: 3.0, isAvailable: true },
-  { id: 'add-6', name: 'Wild Porcini Mushrooms', foodItemId: 'dish-3', foodItemName: 'Pizza Margherita D.O.P.', foodItemCategory: 'Pizza', price: 2.8, isAvailable: true },
-  { id: 'add-7', name: 'Extra Fresh Basil & Olive Oil', foodItemId: 'dish-3', foodItemName: 'Pizza Margherita D.O.P.', foodItemCategory: 'Pizza', price: 0.8, isAvailable: true },
-
-  // Smashed Burger Addons
-  { id: 'add-8', name: 'Extra Smashed Angus Patty (150g)', foodItemId: 'dish-4', foodItemName: 'The Gozolt Prime Angus Smashed Burger', foodItemCategory: 'Burgers', price: 4.5, isAvailable: true },
-  { id: 'add-9', name: 'Crispy Smoked Pancetta Bacon', foodItemId: 'dish-4', foodItemName: 'The Gozolt Prime Angus Smashed Burger', foodItemCategory: 'Burgers', price: 2.0, isAvailable: true },
-  { id: 'add-10', name: 'Melted Cheddar Cheese', foodItemId: 'dish-4', foodItemName: 'The Gozolt Prime Angus Smashed Burger', foodItemCategory: 'Burgers', price: 1.5, isAvailable: true },
-  { id: 'add-11', name: 'Caramelized Balsamic Onions', foodItemId: 'dish-4', foodItemName: 'The Gozolt Prime Angus Smashed Burger', foodItemCategory: 'Burgers', price: 1.2, isAvailable: true },
-  { id: 'add-12', name: 'Black Truffle Garlic Aioli', foodItemId: 'dish-4', foodItemName: 'The Gozolt Prime Angus Smashed Burger', foodItemCategory: 'Burgers', price: 0.9, isAvailable: true },
-
-  // Truffle Mushroom Tagliolini Addons
-  { id: 'add-13', name: 'Extra Shaved Black Truffle', foodItemId: 'dish-1', foodItemName: 'Truffle Mushroom Tagliolini', foodItemCategory: 'Pasta', price: 4.0, isAvailable: true },
-  { id: 'add-14', name: 'Aged Parmigiano Reggiano', foodItemId: 'dish-1', foodItemName: 'Truffle Mushroom Tagliolini', foodItemCategory: 'Pasta', price: 1.8, isAvailable: true },
-  { id: 'add-15', name: 'Creamy Truffle Butter', foodItemId: 'dish-1', foodItemName: 'Truffle Mushroom Tagliolini', foodItemCategory: 'Pasta', price: 1.5, isAvailable: true },
-
-  // Truffle Fries Addons
-  { id: 'add-16', name: 'Extra Truffle Mayo Dip', foodItemId: 'dish-12', foodItemName: 'Truffle Fries with Pecorino & Garlic Aioli', foodItemCategory: 'Starters', price: 1.0, isAvailable: true },
-  { id: 'add-17', name: 'Warm Cheddar Sauce', foodItemId: 'dish-12', foodItemName: 'Truffle Fries with Pecorino & Garlic Aioli', foodItemCategory: 'Starters', price: 1.5, isAvailable: true },
-
-  // Pollo alla Parmigiana Addons
-  { id: 'add-18', name: 'Extra Melted Mozzarella', foodItemId: 'dish-11', foodItemName: 'Pollo alla Parmigiana Classic', foodItemCategory: 'Main Course', price: 2.0, isAvailable: true },
-  { id: 'add-19', name: 'Spicy Marinara Dip', foodItemId: 'dish-11', foodItemName: 'Pollo alla Parmigiana Classic', foodItemCategory: 'Main Course', price: 1.2, isAvailable: true },
-];
+const INITIAL_ADDONS: FoodAddon[] = [];
 
 export default function RestaurantAddonsPage() {
-  const [addons, setAddons] = useState<FoodAddon[]>(INITIAL_ADDONS);
+  const [availableFoodItems, setAvailableFoodItems] = useState<{ id: string; name: string; category: string }[]>([]);
+  const [addons, setAddons] = useState<FoodAddon[]>([]);
   const [selectedFoodItemId, setSelectedFoodItemId] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+
+  useEffect(() => {
+    async function loadAddons() {
+      try {
+        const res = await foodGrocerySupplierService.getMenu();
+        if (res && res.items) {
+          setAvailableFoodItems(
+            res.items.map((it) => ({
+              id: it.id,
+              name: it.name,
+              category: it.category || 'General',
+            }))
+          );
+          const list: FoodAddon[] = [];
+          res.items.forEach((it) => {
+            if (it.modifierGroups) {
+              it.modifierGroups.forEach((mg: any) => {
+                (mg.options || []).forEach((opt: any) => {
+                  list.push({
+                    id: opt.id || `${it.id}-${opt.name}`,
+                    name: opt.name,
+                    foodItemId: it.id,
+                    foodItemName: it.name,
+                    foodItemCategory: it.category || 'General',
+                    price:
+                      typeof opt.price === 'number'
+                        ? opt.price
+                        : typeof opt.priceAdjustment === 'number'
+                        ? opt.priceAdjustment
+                        : parseFloat(opt.priceAdjustment ?? opt.price) || 0,
+                    isAvailable: opt.isAvailable ?? true,
+                  });
+                });
+              });
+            }
+          });
+          setAddons(list);
+        }
+      } catch (err) {
+        console.warn('Failed to load menu addons:', err);
+      }
+    }
+    loadAddons();
+  }, []);
 
   // Add / Edit Modal State
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -167,8 +158,8 @@ export default function RestaurantAddonsPage() {
 
   // Active dish when a specific dish is chosen in quick filter
   const focusedFoodItem = useMemo(() => {
-    return AVAILABLE_FOOD_ITEMS.find((d) => d.id === selectedFoodItemId) || null;
-  }, [selectedFoodItemId]);
+    return availableFoodItems.find((d) => d.id === selectedFoodItemId) || null;
+  }, [availableFoodItems, selectedFoodItemId]);
 
   // Grouped by Food Dish for Table Display (Most recently added/updated dishes appear at the very first place)
   const dishesWithAddons = useMemo(() => {
@@ -184,7 +175,7 @@ export default function RestaurantAddonsPage() {
     });
 
     // Append any remaining available dishes
-    AVAILABLE_FOOD_ITEMS.forEach((dish) => {
+    availableFoodItems.forEach((dish) => {
       if (!seenDishIds.has(dish.id)) {
         seenDishIds.add(dish.id);
         orderedDishIds.push(dish.id);
@@ -193,7 +184,7 @@ export default function RestaurantAddonsPage() {
 
     return orderedDishIds
       .map((dishId) => {
-        const dish = AVAILABLE_FOOD_ITEMS.find((d) => d.id === dishId);
+        const dish = availableFoodItems.find((d) => d.id === dishId);
         if (!dish) return null;
         const dishAddons = addons.filter((a) => a.foodItemId === dish.id);
         return {
@@ -224,24 +215,24 @@ export default function RestaurantAddonsPage() {
         // If "ALL" is selected and no search, show dishes that have add-ons configured!
         return group.count > 0;
       });
-  }, [addons, selectedFoodItemId, searchTerm]);
+  }, [addons, availableFoodItems, selectedFoodItemId, searchTerm]);
 
   // Dishes ordered by recently added/configured add-ons for Quick Filter Chips
   const orderedDishesForFilter = useMemo(() => {
     const seen = new Set<string>();
-    const list: typeof AVAILABLE_FOOD_ITEMS = [];
+    const list: typeof availableFoodItems = [];
 
     // Prioritize dishes configured in addons
     addons.forEach((a) => {
       if (!seen.has(a.foodItemId)) {
         seen.add(a.foodItemId);
-        const d = AVAILABLE_FOOD_ITEMS.find((item) => item.id === a.foodItemId);
+        const d = availableFoodItems.find((item) => item.id === a.foodItemId);
         if (d) list.push(d);
       }
     });
 
     // Append any remaining dishes
-    AVAILABLE_FOOD_ITEMS.forEach((d) => {
+    availableFoodItems.forEach((d) => {
       if (!seen.has(d.id)) {
         seen.add(d.id);
         list.push(d);
@@ -249,12 +240,12 @@ export default function RestaurantAddonsPage() {
     });
 
     return list;
-  }, [addons]);
+  }, [addons, availableFoodItems]);
 
   // Target dish selected in modal
   const targetDish = useMemo(() => {
-    return AVAILABLE_FOOD_ITEMS.find((d) => d.id === formFoodItemId) || null;
-  }, [formFoodItemId]);
+    return availableFoodItems.find((d) => d.id === formFoodItemId) || null;
+  }, [availableFoodItems, formFoodItemId]);
 
   // When user changes target food dish in modal dropdown:
   const handleTargetDishChange = (dishId: string) => {
@@ -326,13 +317,13 @@ export default function RestaurantAddonsPage() {
   };
 
   // Save Add-ons for the selected Food Dish
-  const handleSaveAddon = () => {
+  const handleSaveAddon = async () => {
     if (!formFoodItemId) {
       toast.error('Validation Error', { description: 'Please select a food item.' });
       return;
     }
 
-    const matchedDish = AVAILABLE_FOOD_ITEMS.find((d) => d.id === formFoodItemId);
+    const matchedDish = availableFoodItems.find((d) => d.id === formFoodItemId);
     if (!matchedDish) {
       toast.error('Validation Error', { description: 'Please select a valid food item.' });
       return;
@@ -359,11 +350,20 @@ export default function RestaurantAddonsPage() {
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
+    try {
       // Prioritize newly added add-on rows so they display at the first place
       const newRows = validRows.filter((r) => !r.id);
       const existingRows = validRows.filter((r) => !!r.id);
       const sortedValidRows = [...newRows, ...existingRows];
+
+      await foodGrocerySupplierService.saveProductAddons(
+        matchedDish.id,
+        sortedValidRows.map((r) => ({
+          name: r.name.trim(),
+          price: parseFloat(r.price) || 0,
+          isAvailable: r.isAvailable !== false,
+        })),
+      );
 
       const updatedDishAddons: FoodAddon[] = sortedValidRows.map((row, idx) => ({
         id: row.id || `add-${Date.now()}-${idx}`,
@@ -385,19 +385,29 @@ export default function RestaurantAddonsPage() {
         description: `${updatedDishAddons.length} add-on(s) configured for ${matchedDish.name}.`,
       });
 
-      setIsSubmitting(false);
       setIsFormOpen(false);
-    }, 400);
+    } catch (err: any) {
+      toast.error('Failed to save add-ons', {
+        description: err?.message || 'Network error while saving add-ons.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Toggle In Stock / Out of Stock for a single Add-on
-  const handleToggleAvailability = (addonId: string) => {
+  const handleToggleAvailability = async (addonId: string) => {
     const target = addons.find((a) => a.id === addonId);
     if (!target) return;
     const nextStatus = !target.isAvailable;
     setAddons((prev) =>
       prev.map((a) => (a.id === addonId ? { ...a, isAvailable: nextStatus } : a))
     );
+    try {
+      await foodGrocerySupplierService.toggleAddonAvailability(addonId, nextStatus);
+    } catch {
+      // optimistic fallback
+    }
     toast.success(
       nextStatus ? 'Marked In Stock' : 'Marked Out of Stock',
       {
@@ -413,14 +423,22 @@ export default function RestaurantAddonsPage() {
   };
 
   // Confirm Delete
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deletingDish) return;
-    setAddons((prev) => prev.filter((a) => a.foodItemId !== deletingDish.id));
-    toast.success('Add-ons Removed', {
-      description: `All ${deletingDish.count} add-ons removed for ${deletingDish.name}.`,
-    });
-    setIsDeleteOpen(false);
-    setDeletingDish(null);
+    try {
+      await foodGrocerySupplierService.saveProductAddons(deletingDish.id, []);
+      setAddons((prev) => prev.filter((a) => a.foodItemId !== deletingDish.id));
+      toast.success('Add-ons Removed', {
+        description: `All ${deletingDish.count} add-ons removed for ${deletingDish.name}.`,
+      });
+    } catch (err: any) {
+      toast.error('Failed to remove add-ons', {
+        description: err?.message || 'Could not delete add-ons.',
+      });
+    } finally {
+      setIsDeleteOpen(false);
+      setDeletingDish(null);
+    }
   };
 
   return (
@@ -476,8 +494,8 @@ export default function RestaurantAddonsPage() {
               onChange={(e) => setSelectedFoodItemId(e.target.value)}
               className="w-full rounded-xl border border-white/10 bg-[#18181B] py-2 px-3 text-xs text-white focus:border-[#FCD223] focus:outline-none cursor-pointer"
             >
-              <option value="ALL">All Food Items ({AVAILABLE_FOOD_ITEMS.length} dishes)</option>
-              {AVAILABLE_FOOD_ITEMS.map((dish) => (
+              <option value="ALL">All Food Items ({availableFoodItems.length} dishes)</option>
+              {availableFoodItems.map((dish) => (
                 <option key={dish.id} value={dish.id}>
                   {dish.name} — {dish.category}
                 </option>
@@ -749,7 +767,7 @@ export default function RestaurantAddonsPage() {
                 className="mt-1 w-full rounded-xl border border-white/10 bg-[#18181B] py-2.5 px-3 text-xs text-white focus:border-[#FCD223] focus:outline-none cursor-pointer"
               >
                 <option value="">Select Food Item</option>
-                {AVAILABLE_FOOD_ITEMS.map((dish) => (
+                {availableFoodItems.map((dish) => (
                   <option key={dish.id} value={dish.id}>
                     {dish.name} ({dish.category})
                   </option>

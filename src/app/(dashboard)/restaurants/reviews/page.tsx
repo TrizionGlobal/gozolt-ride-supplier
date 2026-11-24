@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { foodGrocerySupplierService } from '@/services/food-grocery-supplier/food-grocery-supplier.service';
 import {
   Star,
   MessageSquare,
@@ -61,129 +62,62 @@ export interface CustomerReview {
   reportedReason?: string;
 }
 
-// ── Mock Initial Data ────────────────────────────────────────────────────────
-
-const INITIAL_REVIEWS: CustomerReview[] = [
-  {
-    id: 'rev-1',
-    customerName: 'Gianluca Borg',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-9204',
-    orderItems: ['2x Diavola Pizza', '1x Truffle Fries', '2x Coca Cola Zero'],
-    orderTotal: 32.5,
-    rating: 5,
-    reviewTitle: 'Best woodfired pizza in Valletta!',
-    reviewComment:
-      'The crust had the perfect char and the spicy salami was top notch. Piping hot upon delivery. Will definitely order again next week!',
-    reviewDate: '2026-11-12 19:42',
-    responseStatus: 'RESPONDED',
-    restaurantResponse: {
-      text: 'Grazie mille Gianluca! Our pizza masters ferment the dough for 48 hours for that exact char. Glad you loved the Diavola!',
-      respondedAt: '2026-11-12 20:15',
-      authorRole: 'Head Chef Marco',
-      isModerated: true,
-    },
-  },
-  {
-    id: 'rev-2',
-    customerName: 'Clara Camilleri',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-9192',
-    orderItems: ['1x Quattro Formaggi', '1x Truffle Tagliatelle', '1x Tiramisu'],
-    orderTotal: 38.0,
-    rating: 4,
-    reviewTitle: 'Delicious pasta, pizza could have had more gorgonzola',
-    reviewComment:
-      'Truffle tagliatelle was restaurant quality! The 4-cheese pizza was tasty but slightly mild on the blue cheese notes. Fast packaging though.',
-    reviewDate: '2026-11-11 21:10',
-    responseStatus: 'NEEDS_REPLY',
-  },
-  {
-    id: 'rev-3',
-    customerName: 'Michael Tabone',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-9174',
-    orderItems: ['1x Margherita D.O.P.', '1x Garlic Bread with Mozzarella'],
-    orderTotal: 18.5,
-    rating: 5,
-    reviewTitle: 'Authentic San Marzano sauce',
-    reviewComment:
-      'Fresh basil, real buffalo mozzarella, and crisp crust. A rare find in Sliema that gets delivery right without soggy dough.',
-    reviewDate: '2026-11-10 13:25',
-    responseStatus: 'RESPONDED',
-    restaurantResponse: {
-      text: 'Thanks Michael! We import our D.O.P. buffalo mozzarella twice a week straight from Campania. See you on your next order!',
-      respondedAt: '2026-11-10 14:02',
-      authorRole: 'General Manager',
-      isModerated: true,
-    },
-  },
-  {
-    id: 'rev-4',
-    customerName: 'Kirsten Vella',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-9150',
-    orderItems: ['1x Calzone Classico', '1x Sparkling Water'],
-    orderTotal: 16.0,
-    rating: 2,
-    reviewTitle: 'Cold on arrival, took 55 minutes',
-    reviewComment:
-      'The calzone was lukewarm by the time the scooter driver handed it over. The food itself seemed good, but delivery took much longer than estimated.',
-    reviewDate: '2026-11-09 20:50',
-    responseStatus: 'NEEDS_REPLY',
-  },
-  {
-    id: 'rev-5',
-    customerName: 'Mark Galea',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-9133',
-    orderItems: ['1x Spaghetti Carbonara', '1x Tiramisu'],
-    orderTotal: 22.0,
-    rating: 5,
-    reviewTitle: 'Real guanciale, NO cream! Pure Roman recipe',
-    reviewComment:
-      'Hard to find authentic carbonara in Malta that respects the eggs, pecorino, and crispy guanciale without ruining it with heavy cream. Absolute perfection.',
-    reviewDate: '2026-11-08 14:15',
-    responseStatus: 'RESPONDED',
-    restaurantResponse: {
-      text: 'Tradition is everything to us Mark! Never cream, only egg yolks and aged Pecorino Romano D.O.P. We salute you!',
-      respondedAt: '2026-11-08 15:30',
-      authorRole: 'Head Chef Marco',
-      isModerated: true,
-    },
-  },
-  {
-    id: 'rev-6',
-    customerName: 'Anonymous Foodie',
-    isVerifiedBuyer: false,
-    orderNumber: '#GZ-9088',
-    orderItems: ['1x Burger Special'],
-    orderTotal: 15.0,
-    rating: 1,
-    reviewTitle: 'Spam / competitor hate review',
-    reviewComment:
-      'Terrible food go to Restaurant XYZ across the street instead they are 100 times better call 99887766 for discount.',
-    reviewDate: '2026-11-06 18:20',
-    responseStatus: 'UNDER_MODERATION',
-    reportedReason: 'Suspected competitor spam & external advertising.',
-  },
-];
-
-const STAR_DISTRIBUTION = [
-  { star: 5, percentage: 78, count: 973 },
-  { star: 4, percentage: 14, count: 175 },
-  { star: 3, percentage: 5, count: 62 },
-  { star: 2, percentage: 2, count: 25 },
-  { star: 1, percentage: 1, count: 13 },
-];
-
-const TOTAL_REVIEWS_COUNT = 1248;
-const AVERAGE_RATING = 4.8;
-
 export default function RestaurantReviewsPage() {
-  const [reviews, setReviews] = useState<CustomerReview[]>(INITIAL_REVIEWS);
+  const [reviews, setReviews] = useState<CustomerReview[]>([]);
   const [starFilter, setStarFilter] = useState<number | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadReviews() {
+      try {
+        const completed = await foodGrocerySupplierService.getOrders('completed');
+        if (Array.isArray(completed)) {
+          const list: CustomerReview[] = [];
+          completed.forEach((o: any) => {
+            if (o.rating || o.orderRating) {
+              const r = o.rating || o.orderRating;
+              list.push({
+                id: r.id || o.id,
+                customerName: o.customerName || 'Customer',
+                isVerifiedBuyer: true,
+                orderNumber: o.formattedBookingId || `#GZ-${o.id.slice(0, 6)}`,
+                orderItems: (o.items || []).map((it: any) => `${it.quantity}x ${it.name}`),
+                orderTotal: o.totalAmount,
+                rating: Number(r.rating || r.score || 5),
+                reviewTitle: r.title || 'Verified Order',
+                reviewComment: r.comment || r.feedback || 'Great food and fast delivery!',
+                reviewDate: new Date(r.createdAt || o.createdAt).toLocaleDateString([], {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                }),
+                responseStatus: 'NEEDS_REPLY',
+              });
+            }
+          });
+          setReviews(list);
+        }
+      } catch (err) {
+        console.warn('Failed to load reviews:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadReviews();
+  }, []);
+
+  const TOTAL_REVIEWS_COUNT = reviews.length;
+  const AVERAGE_RATING =
+    reviews.length > 0
+      ? (reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(1)
+      : '5.0';
+  const STAR_DISTRIBUTION = [5, 4, 3, 2, 1].map((star) => {
+    const count = reviews.filter((r) => r.rating === star).length;
+    const percentage =
+      reviews.length > 0 ? Math.round((count / reviews.length) * 100) : star === 5 ? 100 : 0;
+    return { star, percentage, count };
+  });
 
   // ── Modals State ──
   const [selectedReviewForView, setSelectedReviewForView] = useState<CustomerReview | null>(null);

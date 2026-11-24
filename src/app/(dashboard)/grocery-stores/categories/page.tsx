@@ -56,85 +56,12 @@ export interface GroceryAisleCategory {
   status: 'ACTIVE' | 'INACTIVE';
 }
 
-const DEFAULT_GROCERY_CATEGORIES: GroceryAisleCategory[] = [
-  {
-    id: 'aisle-1',
-    name: 'Fresh Fruits & Vegetables',
-    slug: 'fresh-fruits-vegetables',
-    description: 'Crisp Mediterranean greens, locally sourced citrus, ripe avocados, heirloom tomatoes, and organic herbs.',
-    imageUrl: 'https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=400&q=80',
-    displayOrder: 1,
-    itemCount: 28,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'aisle-2',
-    name: 'Dairy, Eggs & Fresh Cheeses',
-    slug: 'dairy-eggs-cheeses',
-    description: 'Organic whole milk, free-range farm eggs, artisanal Maltese ġbejna, butter, and Greek yogurts.',
-    imageUrl: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?w=400&q=80',
-    displayOrder: 2,
-    itemCount: 22,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'aisle-3',
-    name: 'Artisan Bakery & Morning Bread',
-    slug: 'artisan-bakery-bread',
-    description: 'Daily fresh-baked sourdough boules, traditional Maltese ftira, buttery croissants, and gluten-free loaves.',
-    imageUrl: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&q=80',
-    displayOrder: 3,
-    itemCount: 16,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'aisle-4',
-    name: 'Pantry, Pasta & Extra Virgin Olive Oils',
-    slug: 'pantry-pasta-oils',
-    description: 'Bronze-cut durum pasta, cold-pressed olive oils, San Marzano passata, organic rice, and artisanal condiments.',
-    imageUrl: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400&q=80',
-    displayOrder: 4,
-    itemCount: 34,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'aisle-5',
-    name: 'Beverages, Spring Water & Juices',
-    slug: 'beverages-water-juices',
-    description: 'Natural sparkling mineral waters, cold-pressed citrus juices, specialty sodas, and iced botanicals.',
-    imageUrl: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=400&q=80',
-    displayOrder: 5,
-    itemCount: 19,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'aisle-6',
-    name: 'Snacks, Roasted Nuts & Confectionery',
-    slug: 'snacks-nuts-confectionery',
-    description: 'Roasted almond mixes, artisan sea salt crackers, single-origin dark chocolate, and organic dried fruits.',
-    imageUrl: 'https://images.unsplash.com/photo-1599599810769-bcde5a160d32?w=400&q=80',
-    displayOrder: 6,
-    itemCount: 15,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'aisle-7',
-    name: 'Household & Eco Cleaning Essentials',
-    slug: 'household-cleaning-essentials',
-    description: 'Biodegradable detergents, kitchen paper rolls, surface sanitizers, and plastic-free trash liners.',
-    imageUrl: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400&q=80',
-    displayOrder: 7,
-    itemCount: 12,
-    status: 'ACTIVE',
-  },
-];
-
 export default function GroceryCategoriesPage() {
-  const [categories, setCategories] = useState<GroceryAisleCategory[]>(DEFAULT_GROCERY_CATEGORIES);
+  const [categories, setCategories] = useState<GroceryAisleCategory[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [viewMode, setViewMode] = useState<'GRID' | 'TABLE'>('GRID');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Dialog States
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -187,28 +114,35 @@ export default function GroceryCategoriesPage() {
     reader.readAsDataURL(file);
   };
 
-  // Load backend categories if available
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const menu = await foodGrocerySupplierService.getMenu();
-        if (menu?.categories && menu.categories.length > 0) {
-          const mapped: GroceryAisleCategory[] = menu.categories.map((c) => ({
-            id: c.id,
-            name: c.name,
-            slug: c.slug || c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-            description: c.description || '',
-            imageUrl: c.imageUrl || 'https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=400&q=80',
-            displayOrder: c.displayOrder || 1,
-            itemCount: c.itemCount || 0,
-            status: c.isActive ? 'ACTIVE' : 'INACTIVE',
-          }));
-          setCategories(mapped);
-        }
-      } catch (err) {
-        console.error('Failed to load menu categories, using presets:', err);
+  // Load backend categories dynamically
+  const loadData = async () => {
+    try {
+      setIsLoading(true);
+      const menu = await foodGrocerySupplierService.getMenu();
+      if (menu?.categories && menu.categories.length > 0) {
+        const mapped: GroceryAisleCategory[] = menu.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug || c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          description: c.description || '',
+          imageUrl: c.imageUrl || 'https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=400&q=80',
+          displayOrder: c.displayOrder || 1,
+          itemCount: c.itemCount || 0,
+          status: c.isActive ? 'ACTIVE' : 'INACTIVE',
+        }));
+        setCategories(mapped);
+      } else {
+        setCategories([]);
       }
+    } catch (err) {
+      console.error('Failed to load menu categories:', err);
+      setCategories([]);
+    } finally {
+      setIsLoading(false);
     }
+  };
+
+  useEffect(() => {
     loadData();
   }, []);
 

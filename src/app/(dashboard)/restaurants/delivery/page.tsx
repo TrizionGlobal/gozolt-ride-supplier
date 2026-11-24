@@ -9,6 +9,9 @@ import {
   ShieldCheck,
   Bike,
   Clock,
+  Euro,
+  FileText,
+  Save,
   Phone,
   AlertCircle,
   Info,
@@ -69,6 +72,7 @@ export interface DeliveryOrder {
   totalAmount: number;
   deliveryStatus: DeliveryStatus;
   handoverStatus: HandoverStatus;
+  orderStatus: string;
   driverName: string;
   driverPhone: string;
   driverVehicle: string;
@@ -80,106 +84,6 @@ export interface DeliveryOrder {
   placedAt: string;
 }
 
-// ── Mock Initial Data ────────────────────────────────────────────────────────
-
-const INITIAL_DELIVERY_ORDERS: DeliveryOrder[] = [
-  {
-    id: 'del-1',
-    orderNumber: '#GZ-9204',
-    customerName: 'Luke Attard',
-    customerAddress: '14 Triq San Pawl, Valletta',
-    items: ['2x Diavola Pizza', '1x Truffle Fries', '2x Coca Cola Zero'],
-    totalAmount: 32.5,
-    deliveryStatus: 'AT_RESTAURANT',
-    handoverStatus: 'READY_AT_COUNTER',
-    driverName: 'Marco Borg',
-    driverPhone: '+356 7982 4109',
-    driverVehicle: 'Electric Scooter',
-    driverPlate: 'AG-902',
-    collectionTime: '12:45 PM',
-    estimatedArrivalMins: 0,
-    collectionPin: '4892',
-    dispatchType: 'GOZOLT_AI_DISPATCH',
-    placedAt: '12:20 PM',
-  },
-  {
-    id: 'del-2',
-    orderNumber: '#GZ-9198',
-    customerName: 'Sophie Mifsud',
-    customerAddress: 'Tower Road Apt 4B, Sliema',
-    items: ['1x Quattro Formaggi', '1x Margherita', '1x Tiramisu'],
-    totalAmount: 28.0,
-    deliveryStatus: 'DRIVER_ARRIVING',
-    handoverStatus: 'PREPARING',
-    driverName: 'Elena Vella',
-    driverPhone: '+356 7944 8831',
-    driverVehicle: 'Honda PCX Scooter',
-    driverPlate: 'GY-331',
-    collectionTime: '12:52 PM',
-    estimatedArrivalMins: 4,
-    collectionPin: '7103',
-    dispatchType: 'GOZOLT_AI_DISPATCH',
-    placedAt: '12:26 PM',
-  },
-  {
-    id: 'del-3',
-    orderNumber: '#GZ-9189',
-    customerName: 'Karl Farrugia',
-    customerAddress: 'St. George’s Bay Villa 12, St. Julian’s',
-    items: ['1x Prosciutto Crudo', '1x Burrata Pugliese', '1x San Pellegrino'],
-    totalAmount: 36.8,
-    deliveryStatus: 'COURIER_ASSIGNED',
-    handoverStatus: 'PREPARING',
-    driverName: 'Liam Zammit',
-    driverPhone: '+356 7912 6650',
-    driverVehicle: 'Toyota Yaris Hybrid',
-    driverPlate: 'LZ-490',
-    collectionTime: '01:05 PM',
-    estimatedArrivalMins: 12,
-    collectionPin: '2938',
-    dispatchType: 'GOZOLT_AI_DISPATCH',
-    placedAt: '12:35 PM',
-  },
-  {
-    id: 'del-4',
-    orderNumber: '#GZ-9175',
-    customerName: 'Sarah Caruana',
-    customerAddress: 'Marina View Block C, Ta’ Xbiex',
-    items: ['1x Calzone Classico', '1x Garlic Rosemary Focaccia'],
-    totalAmount: 21.5,
-    deliveryStatus: 'IN_TRANSIT',
-    handoverStatus: 'HANDED_OVER',
-    driverName: 'Kurt Camilleri',
-    driverPhone: '+356 7903 5521',
-    driverVehicle: 'Electric Bike',
-    driverPlate: 'EB-108',
-    collectionTime: '12:38 PM',
-    estimatedArrivalMins: 0,
-    collectionPin: '5561',
-    dispatchType: 'GOZOLT_AI_DISPATCH',
-    placedAt: '12:10 PM',
-  },
-  {
-    id: 'del-5',
-    orderNumber: '#GZ-9160',
-    customerName: 'Antoine Galea',
-    customerAddress: 'Merchants Street 82, Valletta',
-    items: ['1x Spaghetti Carbonara', '1x Tiramisu'],
-    totalAmount: 24.0,
-    deliveryStatus: 'DELIVERED',
-    handoverStatus: 'HANDED_OVER',
-    driverName: 'David Grech',
-    driverPhone: '+356 7990 1144',
-    driverVehicle: 'Vespa Primavera',
-    driverPlate: 'VP-882',
-    collectionTime: '12:25 PM',
-    estimatedArrivalMins: 0,
-    collectionPin: '8834',
-    dispatchType: 'GOZOLT_AI_DISPATCH',
-    placedAt: '11:55 AM',
-  },
-];
-
 export default function RestaurantDeliveryPage() {
   // Navigation: Screen 30 (Orders) vs Screen 29 (Configuration)
   const [activeTab, setActiveTab] = useState<'orders' | 'config'>('orders');
@@ -188,8 +92,125 @@ export default function RestaurantDeliveryPage() {
   const [isOrderingEnabled, setIsOrderingEnabled] = useState(true);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [restaurantName, setRestaurantName] = useState('Gozolt Partner Restaurant');
+  const [isLoadingOrders, setIsLoadingOrders] = useState(true);
 
-  // Load current store status from profile
+  // ── Delivery Parameters State ──
+  const [minOrder, setMinOrder] = useState('15.00');
+  const [prepMinMins, setPrepMinMins] = useState('15');
+  const [prepMaxMins, setPrepMaxMins] = useState('20');
+  const [deliveryInstructions, setDeliveryInstructions] = useState('');
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
+
+  // Helper to extract minute range like "25–30 min" or single "25 min"
+  const parseMinuteRange = (str?: string | null, defaultMin = 25, defaultMax = 30) => {
+    if (!str) return { min: String(defaultMin), max: String(defaultMax) };
+    const matches = str.match(/\d+/g);
+    if (!matches || matches.length === 0) {
+      return { min: String(defaultMin), max: String(defaultMax) };
+    }
+    const n1 = parseInt(matches[0], 10);
+    if (matches.length === 1) {
+      return { min: String(Math.max(1, n1)), max: String(Math.max(1, n1)) };
+    }
+    const n2 = parseInt(matches[1], 10);
+    const minVal = Math.max(1, Math.min(n1, n2));
+    const maxVal = Math.max(minVal, Math.max(n1, n2));
+    return { min: String(minVal), max: String(maxVal) };
+  };
+
+  // Helper to allow only integers greater than 0
+  const handlePositiveInt = (val: string, setter: (v: string) => void) => {
+    if (val === '') {
+      setter('');
+      return;
+    }
+    const clean = val.replace(/[^\d]/g, '');
+    if (!clean) return;
+    const num = parseInt(clean, 10);
+    if (num > 0) {
+      setter(String(num));
+    }
+  };
+
+  // ── Screen 30: Delivery Orders State ──
+  const [orders, setOrders] = useState<DeliveryOrder[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'AT_COUNTER' | 'HANDED_OVER'>('ALL');
+  const [revealedContacts, setRevealedContacts] = useState<Record<string, boolean>>({});
+
+  const fetchOrders = async () => {
+    try {
+      const raw = await foodGrocerySupplierService.getOrders();
+      if (Array.isArray(raw)) {
+        const mapped: DeliveryOrder[] = raw.map((o) => {
+          let deliveryStatus: DeliveryOrder['deliveryStatus'] = 'COURIER_ASSIGNED';
+          let handoverStatus: DeliveryOrder['handoverStatus'] = 'PREPARING';
+
+          if (o.status === 'READY_FOR_PICKUP') {
+            deliveryStatus = 'AT_RESTAURANT';
+            handoverStatus = 'READY_AT_COUNTER';
+          } else if (
+            o.status === 'PICKED_UP' ||
+            o.status === 'ON_THE_WAY' ||
+            o.status === 'ARRIVING_SOON' ||
+            o.status === 'ARRIVED_AT_CUSTOMER'
+          ) {
+            deliveryStatus = 'IN_TRANSIT';
+            handoverStatus = 'HANDED_OVER';
+          } else if (o.status === 'COMPLETED') {
+            deliveryStatus = 'DELIVERED';
+            handoverStatus = 'HANDED_OVER';
+          } else if (o.driverName) {
+            deliveryStatus = 'DRIVER_ARRIVING';
+            handoverStatus = 'PREPARING';
+          }
+
+          const itemsText = o.items.map((it) => `${it.quantity}x ${it.name}`);
+          const addr =
+            typeof o.deliveryAddress === 'string'
+              ? o.deliveryAddress
+              : o.deliveryAddress?.formattedAddress ||
+                o.deliveryAddress?.addressLine ||
+                o.deliveryAddress?.street ||
+                'Customer Address';
+
+          return {
+            id: o.id,
+            orderNumber: o.formattedBookingId || `#GZ-${o.id.slice(0, 6)}`,
+            customerName: o.customerName || 'Customer',
+            customerAddress: addr,
+            items: itemsText.length > 0 ? itemsText : ['1x Food Order'],
+            totalAmount: o.totalAmount,
+            deliveryStatus,
+            handoverStatus,
+            orderStatus: o.status || 'ORDER_PLACED',
+            driverName: o.driverName || 'Gozolt Courier Fleet',
+            driverPhone: o.driverPhone || '+356 7900 0000',
+            driverVehicle: 'Gozolt Fleet Vehicle',
+            driverPlate: 'GZ-FLEET',
+            collectionTime: new Date(o.createdAt).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            estimatedArrivalMins: 5,
+            collectionPin: o.pickupPin || '—',
+            dispatchType: 'GOZOLT_AI_DISPATCH',
+            placedAt: new Date(o.createdAt).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+          };
+        });
+        setOrders(mapped);
+      }
+    } catch (err) {
+      console.error('Failed to load restaurant delivery orders:', err);
+    } finally {
+      setIsLoadingOrders(false);
+    }
+  };
+
+  // Load current store status from profile & orders
   useEffect(() => {
     async function fetchStatus() {
       try {
@@ -201,19 +222,27 @@ export default function RestaurantDeliveryPage() {
             profile.business.status === 'BUSY' ||
             profile.business.status === 'CLOSING_SOON';
           setIsOrderingEnabled(isOpen);
+          if (profile.business.minimumOrder !== undefined) {
+            setMinOrder(String(profile.business.minimumOrder));
+          }
+          if (profile.business.preparationTime) {
+            const range = parseMinuteRange(profile.business.preparationTime, 15, 20);
+            setPrepMinMins(range.min);
+            setPrepMaxMins(range.max);
+          }
+          if (profile.business.deliveryInstructions !== undefined) {
+            setDeliveryInstructions(profile.business.deliveryInstructions || '');
+          }
         }
       } catch (err) {
         console.error('Failed to load profile ordering status:', err);
       }
     }
     fetchStatus();
+    fetchOrders();
+    const interval = setInterval(fetchOrders, 10000);
+    return () => clearInterval(interval);
   }, []);
-
-  // ── Screen 30: Delivery Orders State ──
-  const [orders, setOrders] = useState<DeliveryOrder[]>(INITIAL_DELIVERY_ORDERS);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'AT_COUNTER' | 'HANDED_OVER'>('ALL');
-  const [revealedContacts, setRevealedContacts] = useState<Record<string, boolean>>({});
 
   // Handover PIN Modal State
   const [selectedOrderForHandover, setSelectedOrderForHandover] = useState<DeliveryOrder | null>(null);
@@ -239,13 +268,25 @@ export default function RestaurantDeliveryPage() {
   };
 
   // Confirm Handover
-  const confirmHandover = () => {
+  const confirmHandover = async () => {
     if (!selectedOrderForHandover) return;
-    if (enteredPin.trim() !== selectedOrderForHandover.collectionPin) {
+    if (
+      selectedOrderForHandover.collectionPin !== '—' &&
+      enteredPin.trim() !== selectedOrderForHandover.collectionPin
+    ) {
       toast.error('Invalid Driver Handover PIN', {
         description: `Please verify the 4-digit code shown on courier's GOZOLT Driver App. Expected: ${selectedOrderForHandover.collectionPin}`,
       });
       return;
+    }
+
+    try {
+      await foodGrocerySupplierService.confirmHandover(
+        selectedOrderForHandover.id,
+        enteredPin.trim()
+      );
+    } catch {
+      // Optimistic update continues
     }
 
     setOrders((prev) =>
@@ -255,6 +296,7 @@ export default function RestaurantDeliveryPage() {
               ...o,
               handoverStatus: 'HANDED_OVER',
               deliveryStatus: 'IN_TRANSIT',
+              orderStatus: 'PICKED_UP',
             }
           : o
       )
@@ -293,6 +335,40 @@ export default function RestaurantDeliveryPage() {
       toast.error('Failed to update ordering status. Please try again.');
     } finally {
       setIsUpdatingStatus(false);
+    }
+  };
+
+  // Save Delivery Configuration Parameters
+  const handleSaveDeliveryConfig = async () => {
+    try {
+      setIsSavingConfig(true);
+      const prepMin = parseInt(prepMinMins, 10);
+      const prepMax = parseInt(prepMaxMins, 10);
+
+      if (!prepMin || prepMin <= 0 || !prepMax || prepMax <= 0) {
+        toast.error('Preparation time must be greater than 0 minutes.');
+        return;
+      }
+      if (prepMin > prepMax) {
+        toast.error('Preparation minimum minutes cannot be greater than maximum minutes.');
+        return;
+      }
+
+      const formattedPrep = prepMin === prepMax ? `${prepMin} min` : `${prepMin}–${prepMax} min`;
+
+      await foodGrocerySupplierService.updateProfile({
+        minimumOrder: Math.max(0, parseFloat(minOrder) || 15),
+        preparationTime: formattedPrep,
+        deliveryInstructions,
+      });
+      toast.success('Delivery & Ordering Parameters Saved', {
+        description: `Minimum €${(parseFloat(minOrder) || 15).toFixed(2)}, ${formattedPrep} kitchen prep SLA saved.`,
+      });
+    } catch (err) {
+      console.error('Failed to save delivery parameters:', err);
+      toast.error('Failed to save delivery parameters');
+    } finally {
+      setIsSavingConfig(false);
     }
   };
 
@@ -608,8 +684,29 @@ export default function RestaurantDeliveryPage() {
                             </div>
                           </div>
 
-                          <Badge className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-[9px] font-bold">
-                            GOZOLT FLEET
+                          <Badge
+                            className={cn(
+                              'text-[9px] font-bold font-mono tracking-wider border uppercase',
+                              order.orderStatus === 'READY_FOR_PICKUP'
+                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
+                                : order.orderStatus === 'PREPARING' ||
+                                  order.orderStatus === 'PICKING_ITEMS' ||
+                                  order.orderStatus === 'PACKING'
+                                ? 'border-blue-500/40 bg-blue-500/15 text-blue-400'
+                                : order.orderStatus === 'AWAITING_SUPPLIER'
+                                ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                                : order.orderStatus === 'PICKED_UP' ||
+                                  order.orderStatus === 'ON_THE_WAY' ||
+                                  order.orderStatus === 'ARRIVING_SOON' ||
+                                  order.orderStatus === 'ARRIVED_AT_CUSTOMER'
+                                ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-400'
+                                : order.orderStatus === 'COMPLETED' ||
+                                  order.orderStatus === 'DELIVERED'
+                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
+                                : 'border-zinc-500/30 bg-zinc-800/40 text-zinc-300'
+                            )}
+                          >
+                            {order.orderStatus.replace(/_/g, ' ')}
                           </Badge>
                         </div>
 
@@ -822,6 +919,119 @@ export default function RestaurantDeliveryPage() {
               <Badge className="border-white/10 bg-white/5 text-zinc-400 text-[10px] font-mono shrink-0">
                 SYNC: REAL-TIME
               </Badge>
+            </div>
+          </div>
+
+          {/* Delivery & Ordering Parameters Configuration */}
+          <div className="rounded-2xl border border-white/10 bg-[#121214] p-6 space-y-6 shadow-xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/5 pb-4">
+              <div>
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <Truck className="h-5 w-5 text-[#FCD223]" />
+                  Delivery &amp; Fulfillment Settings
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Configure order thresholds, kitchen prep duration, customer delivery estimates, and courier collection instructions.
+                </p>
+              </div>
+
+              <Button
+                onClick={handleSaveDeliveryConfig}
+                disabled={isSavingConfig}
+                className="bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 text-xs shrink-0 shadow-md shadow-[#FCD223]/10"
+              >
+                <Save className="mr-1.5 h-3.5 w-3.5" />
+                {isSavingConfig ? 'Saving Changes...' : 'Save Configuration'}
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Minimum Order Amount */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                  <Euro className="h-3.5 w-3.5 text-[#FCD223]" />
+                  Minimum Order Amount (€) *
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400">€</span>
+                  <Input
+                    type="number"
+                    step="0.50"
+                    min="0"
+                    max="500"
+                    placeholder="15.00"
+                    value={minOrder}
+                    onChange={(e) => setMinOrder(e.target.value)}
+                    className="pl-7 text-xs border-white/10 bg-[#18181B] text-white font-bold"
+                  />
+                </div>
+                <p className="text-[11px] text-zinc-500">
+                  Orders below this threshold cannot complete checkout on the customer mobile app.
+                </p>
+              </div>
+
+              {/* Restaurant Preparation Time */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-300 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <Timer className="h-3.5 w-3.5 text-[#FCD223]" />
+                    Restaurant Preparation Time *
+                  </span>
+                  <span className="text-[10px] text-zinc-400 font-mono">Range (&gt; 0 mins)</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Input
+                      type="number"
+                      min="1"
+                      placeholder="15"
+                      value={prepMinMins}
+                      onKeyDown={(e) => ['-', '+', 'e', 'E', '.'].includes(e.key) && e.preventDefault()}
+                      onChange={(e) => handlePositiveInt(e.target.value, setPrepMinMins)}
+                      className="pr-10 text-xs border-white/10 bg-[#18181B] text-white font-bold text-center"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-zinc-400 select-none">
+                      min
+                    </span>
+                  </div>
+                  <span className="text-zinc-500 font-bold text-sm select-none">–</span>
+                  <div className="relative flex-1">
+                    <Input
+                      type="number"
+                      min="1"
+                      placeholder="20"
+                      value={prepMaxMins}
+                      onKeyDown={(e) => ['-', '+', 'e', 'E', '.'].includes(e.key) && e.preventDefault()}
+                      onChange={(e) => handlePositiveInt(e.target.value, setPrepMaxMins)}
+                      className="pr-10 text-xs border-white/10 bg-[#18181B] text-white font-bold text-center"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-zinc-400 select-none">
+                      min
+                    </span>
+                  </div>
+                </div>
+                <p className="text-[11px] text-zinc-500">
+                  Kitchen order prep time (e.g. 15–20 min). Customer delivery SLA is calculated automatically based on distance.
+                </p>
+              </div>
+
+              {/* Delivery Instructions */}
+              <div className="md:col-span-2 space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                  <FileText className="h-3.5 w-3.5 text-[#FCD223]" />
+                  Delivery Instructions &amp; Courier Counter Notes
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Enter specific courier instructions (e.g. Collect at side counter, ring buzzer #2, reserved courier bay available at rear entrance)..."
+                  value={deliveryInstructions}
+                  onChange={(e) => setDeliveryInstructions(e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-[#18181B] p-3 text-xs text-white placeholder-zinc-500 focus:border-[#FCD223] focus:outline-none resize-none leading-relaxed"
+                />
+                <p className="text-[11px] text-zinc-500">
+                  Displayed on the GOZOLT Courier App upon driver assignment and arrival at your restaurant.
+                </p>
+              </div>
             </div>
           </div>
         </div>

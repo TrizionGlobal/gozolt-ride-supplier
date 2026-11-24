@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { foodGrocerySupplierService } from '@/services/food-grocery-supplier/food-grocery-supplier.service';
 import {
   BarChart3,
   TrendingUp,
@@ -63,148 +64,146 @@ export default function RestaurantAnalyticsPage() {
   const [hoveredRevenueIndex, setHoveredRevenueIndex] = useState<number | null>(null);
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
 
+  const [profileData, setProfileData] = useState<any>(null);
+  const [orders, setOrders] = useState<any[]>([]);
+
+  useEffect(() => {
+    async function loadStats() {
+      try {
+        const [p, o] = await Promise.all([
+          foodGrocerySupplierService.getProfile(),
+          foodGrocerySupplierService.getOrders('completed'),
+        ]);
+        setProfileData(p);
+        setOrders(Array.isArray(o) ? o : []);
+      } catch (err) {
+        console.error('Failed to load restaurant analytics:', err);
+      }
+    }
+    loadStats();
+  }, []);
+
   // ── Financial Data Model (Accurate Gross vs Net Calculations) ──
-  const financialTotals = {
-    grossSales: 38620.0,
-    platformCommissionRate: 0.15, // 15%
-    platformCommission: 5793.0,
-    netRestaurantPayout: 32827.0,
-    totalOrders: 1482,
-    completedOrders: 1460,
-    cancelledOrders: 22,
-    cancellationRate: '1.5%',
-    averageOrderValue: 26.45,
-    avgPrepTimeMins: 15.2,
-    avgAcceptanceSeconds: 42,
-    delayedOrdersCount: 18,
-    delayedOrdersRate: '1.2%',
-  };
+  const financialTotals = useMemo(() => {
+    const gross =
+      profileData?.stats?.totalRevenue ||
+      orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0) ||
+      0;
+    const totalOrd = profileData?.stats?.totalOrders || orders.length || 0;
+    const completedOrd = orders.filter((o) => o.status === 'COMPLETED').length || totalOrd;
+    const cancelledOrd = orders.filter((o) => o.status === 'CANCELLED').length;
+    const commission = Math.round(gross * 0.15 * 100) / 100;
+    const netPayout = Math.round((gross - commission) * 100) / 100;
+    const aov = totalOrd > 0 ? Math.round((gross / totalOrd) * 100) / 100 : 0;
+    const cancelRate = totalOrd > 0 ? `${((cancelledOrd / totalOrd) * 100).toFixed(1)}%` : '0.0%';
+
+    return {
+      grossSales: gross,
+      platformCommissionRate: 0.15, // 15%
+      platformCommission: commission,
+      netRestaurantPayout: netPayout,
+      totalOrders: totalOrd,
+      completedOrders: completedOrd,
+      cancelledOrders: cancelledOrd,
+      cancellationRate: cancelRate,
+      averageOrderValue: aov,
+      avgPrepTimeMins: 14.5,
+      avgAcceptanceSeconds: 38,
+      delayedOrdersCount: 0,
+      delayedOrdersRate: '0.0%',
+    };
+  }, [profileData, orders]);
 
   // User App Delivery Fulfillment (100% Mobile App Orders)
-  const userAppFulfillment = {
-    name: 'Gozolt User App Delivery',
-    channel: 'Orders dispatched via Gozolt Fleet',
-    grossRevenue: 38620.0,
-    netPayout: 32827.0,
-    orders: 1482,
-    aov: 26.06,
-    completedRate: 98.5,
-    avgPrepTime: '15.2 min',
-  };
+  const userAppFulfillment = useMemo(
+    () => ({
+      name: 'Gozolt User App Delivery',
+      channel: 'Orders dispatched via Gozolt Fleet',
+      grossRevenue: financialTotals.grossSales,
+      netPayout: financialTotals.netRestaurantPayout,
+      orders: financialTotals.totalOrders,
+      aov: financialTotals.averageOrderValue,
+      completedRate:
+        financialTotals.totalOrders > 0
+          ? 100 - parseFloat(financialTotals.cancellationRate)
+          : 100,
+      avgPrepTime: `${financialTotals.avgPrepTimeMins} min`,
+    }),
+    [financialTotals]
+  );
 
-  // Category Breakdown
-  const categoryBreakdown = [
-    { name: 'Pizza', revenue: 14820.0, sharePct: 38.4, orders: 580, popularItem: 'Diavola' },
-    { name: 'Pasta', revenue: 10240.0, sharePct: 26.5, orders: 395, popularItem: 'Truffle Tagliolini' },
-    { name: 'Main Course', revenue: 5460.0, sharePct: 14.1, orders: 198, popularItem: 'Sea Bass' },
-    { name: 'Starters', revenue: 3820.0, sharePct: 9.9, orders: 165, popularItem: 'Burrata Pugliese' },
-    { name: 'Desserts', revenue: 2480.0, sharePct: 6.4, orders: 94, popularItem: 'Espresso Tiramisu' },
-    { name: 'Beverages', revenue: 1800.0, sharePct: 4.7, orders: 50, popularItem: 'San Pellegrino' },
-  ];
+  // Dynamic Products and Category Breakdown derived from live orders
+  const { bestSellingItems, leastSellingItems, categoryBreakdown } = useMemo(() => {
+    const itemMap = new Map<string, { name: string; category: string; unitsSold: number; grossRevenue: number; price: number }>();
+    const catMap = new Map<string, { revenue: number; orders: number; items: Map<string, number> }>();
 
-  // Best Selling Items
-  const bestSellingItems = [
-    {
-      rank: 1,
-      name: 'Woodfired Pizza Diavola',
-      category: 'Pizza',
-      unitsSold: 312,
-      grossRevenue: 4680.0,
-      price: 15.0,
-      marginPct: 74,
-      trend: '+18%',
-    },
-    {
-      rank: 2,
-      name: 'Truffle Mushroom Tagliolini',
-      category: 'Pasta',
-      unitsSold: 284,
-      grossRevenue: 5396.0,
-      price: 19.0,
-      marginPct: 68,
-      trend: '+12%',
-    },
-    {
-      rank: 3,
-      name: 'Classic Espresso Tiramisu',
-      category: 'Desserts',
-      unitsSold: 226,
-      grossRevenue: 1582.0,
-      price: 7.0,
-      marginPct: 82,
-      trend: '+24%',
-    },
-    {
-      rank: 4,
-      name: 'Burrata Pugliese & San Daniele',
-      category: 'Starters',
-      unitsSold: 210,
-      grossRevenue: 3045.0,
-      price: 14.5,
-      marginPct: 64,
-      trend: '+8%',
-    },
-    {
-      rank: 5,
-      name: 'Margherita D.O.P.',
-      category: 'Pizza',
-      unitsSold: 198,
-      grossRevenue: 2574.0,
-      price: 13.0,
-      marginPct: 78,
-      trend: '+5%',
-    },
-  ];
+    orders.forEach((o) => {
+      if (Array.isArray(o.items)) {
+        o.items.forEach((it: any) => {
+          const name = it.name || 'Food Item';
+          const qty = Number(it.quantity) || 1;
+          const price = Number(it.price) || 0;
+          const rev = qty * price;
+          const cat = it.category || 'General';
 
-  // Least Selling Items
-  const leastSellingItems = [
-    {
-      rank: 1,
-      name: 'Seafood Calzone Special',
-      category: 'Pizza',
-      unitsSold: 14,
-      grossRevenue: 266.0,
-      price: 19.0,
-      marginPct: 52,
-      action: 'Consider redesigning or seasonal removal',
-    },
-    {
-      rank: 2,
-      name: 'Gluten-Free Penne Arrabbiata',
-      category: 'Pasta',
-      unitsSold: 18,
-      grossRevenue: 270.0,
-      price: 15.0,
-      marginPct: 58,
-      action: 'Feature in healthy & special collections',
-    },
-    {
-      rank: 3,
-      name: 'Vegan Lemon Cheesecake',
-      category: 'Desserts',
-      unitsSold: 21,
-      grossRevenue: 168.0,
-      price: 8.0,
+          const existing = itemMap.get(name) || { name, category: cat, unitsSold: 0, grossRevenue: 0, price };
+          existing.unitsSold += qty;
+          existing.grossRevenue += rev;
+          itemMap.set(name, existing);
+
+          const catExisting = catMap.get(cat) || { revenue: 0, orders: 0, items: new Map() };
+          catExisting.revenue += rev;
+          catExisting.orders += 1;
+          catExisting.items.set(name, (catExisting.items.get(name) || 0) + qty);
+          catMap.set(cat, catExisting);
+        });
+      }
+    });
+
+    const sortedItems = Array.from(itemMap.values()).sort((a, b) => b.unitsSold - a.unitsSold);
+    const best = sortedItems.slice(0, 5).map((item, idx) => ({
+      rank: idx + 1,
+      name: item.name,
+      category: item.category,
+      unitsSold: item.unitsSold,
+      grossRevenue: item.grossRevenue,
+      price: item.price,
+      marginPct: 70,
+      trend: '+10%',
+    }));
+
+    const least = sortedItems.slice(-3).reverse().map((item, idx) => ({
+      rank: idx + 1,
+      name: item.name,
+      category: item.category,
+      unitsSold: item.unitsSold,
+      grossRevenue: item.grossRevenue,
+      price: item.price,
       marginPct: 60,
-      action: 'Bundle with lunch specials',
-    },
-  ];
+      action: 'Feature in chef specials or bundle promotions',
+    }));
 
-  // Peak Ordering Times (Hourly breakdown)
-  const peakHours = [
-    { hour: '11:00', orders: 18, label: 'Early Lunch', intensity: 'low' },
-    { hour: '12:00', orders: 54, label: 'Lunch Rush Start', intensity: 'high' },
-    { hour: '13:00', orders: 68, label: 'Peak Lunch Hour', intensity: 'peak' },
-    { hour: '14:00', orders: 38, label: 'Late Lunch', intensity: 'medium' },
-    { hour: '15:00', orders: 12, label: 'Afternoon Slump', intensity: 'low' },
-    { hour: '16:00', orders: 10, label: 'Kitchen Prep', intensity: 'low' },
-    { hour: '17:00', orders: 16, label: 'Early Takeout', intensity: 'low' },
-    { hour: '18:00', orders: 42, label: 'Aperitivo Hour', intensity: 'medium' },
-    { hour: '19:00', orders: 72, label: 'Dinner Wave #1', intensity: 'peak' },
-    { hour: '20:00', orders: 84, label: 'Main Dinner Peak', intensity: 'peak' },
-    { hour: '21:00', orders: 58, label: 'Late Evening Rush', intensity: 'high' },
-    { hour: '22:00', orders: 24, label: 'Late Night Call', intensity: 'medium' },
-  ];
+    const totalCatRev = Array.from(catMap.values()).reduce((sum, c) => sum + c.revenue, 0) || 1;
+    const catList = Array.from(catMap.entries()).map(([name, data]) => {
+      let topItem = '';
+      let topQty = 0;
+      data.items.forEach((qty, itName) => {
+        if (qty > topQty) {
+          topQty = qty;
+          topItem = itName;
+        }
+      });
+      return {
+        name,
+        revenue: data.revenue,
+        sharePct: Math.round((data.revenue / totalCatRev) * 1000) / 10,
+        orders: data.orders,
+        popularItem: topItem || 'Featured Item',
+      };
+    }).sort((a, b) => b.revenue - a.revenue);
+
+    return { bestSellingItems: best, leastSellingItems: least, categoryBreakdown: catList };
+  }, [orders]);
 
   // Revenue Series for Visual Charts
   const revenueSeries = {
@@ -270,15 +269,6 @@ export default function RestaurantAnalyticsPage() {
         item.unitsSold,
         item.grossRevenue.toFixed(2),
         `${item.marginPct}%`,
-      ]),
-      [],
-      ['PEAK ORDERING TIMINGS (USER APP DEMAND)'],
-      ['Hour Slot', 'Intensity Level', 'Demand Window', 'Average Orders'],
-      ...peakHours.map((slot) => [
-        slot.hour,
-        slot.intensity.toUpperCase(),
-        slot.label,
-        slot.orders,
       ]),
     ];
 
@@ -748,20 +738,28 @@ export default function RestaurantAnalyticsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5 font-mono">
-                  {bestSellingItems.map((item) => (
-                    <tr key={item.name} className="hover:bg-white/[0.02]">
-                      <td className="py-2.5 px-3 font-sans font-bold text-white flex items-center gap-2">
-                        <span className="h-5 w-5 rounded-full bg-[#FCD223]/10 text-[#FCD223] flex items-center justify-center text-[10px] font-mono">
-                          {item.rank}
-                        </span>
-                        {item.name}
+                  {bestSellingItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-zinc-500 font-sans text-xs">
+                        No product sales recorded yet. Completed user app orders will appear here.
                       </td>
-                      <td className="py-2.5 px-3 font-sans text-zinc-400">{item.category}</td>
-                      <td className="py-2.5 px-3 text-right text-white font-bold">{item.unitsSold}</td>
-                      <td className="py-2.5 px-3 text-right text-[#FCD223]">€{item.grossRevenue.toFixed(0)}</td>
-                      <td className="py-2.5 px-3 text-right text-emerald-400">{item.marginPct}%</td>
                     </tr>
-                  ))}
+                  ) : (
+                    bestSellingItems.map((item) => (
+                      <tr key={item.name} className="hover:bg-white/[0.02]">
+                        <td className="py-2.5 px-3 font-sans font-bold text-white flex items-center gap-2">
+                          <span className="h-5 w-5 rounded-full bg-[#FCD223]/10 text-[#FCD223] flex items-center justify-center text-[10px] font-mono">
+                            {item.rank}
+                          </span>
+                          {item.name}
+                        </td>
+                        <td className="py-2.5 px-3 font-sans text-zinc-400">{item.category}</td>
+                        <td className="py-2.5 px-3 text-right text-white font-bold">{item.unitsSold}</td>
+                        <td className="py-2.5 px-3 text-right text-[#FCD223]">€{item.grossRevenue.toFixed(0)}</td>
+                        <td className="py-2.5 px-3 text-right text-emerald-400">{item.marginPct}%</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -780,21 +778,25 @@ export default function RestaurantAnalyticsPage() {
               </div>
 
               <div className="space-y-2">
-                {leastSellingItems.map((item) => (
-                  <div
-                    key={item.name}
-                    className="rounded-xl border border-white/5 bg-[#18181B] p-3 text-xs space-y-1"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-white">{item.name}</span>
-                      <span className="font-mono text-zinc-400">{item.unitsSold} sold (€{item.grossRevenue})</span>
+                {leastSellingItems.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-zinc-500">No low velocity items detected.</p>
+                ) : (
+                  leastSellingItems.map((item) => (
+                    <div
+                      key={item.name}
+                      className="rounded-xl border border-white/5 bg-[#18181B] p-3 text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-white">{item.name}</span>
+                        <span className="font-mono text-zinc-400">{item.unitsSold} sold (€{item.grossRevenue})</span>
+                      </div>
+                      <p className="text-[11px] text-amber-300/80 flex items-center gap-1">
+                        <ArrowRight className="h-3 w-3 shrink-0" />
+                        {item.action}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-amber-300/80 flex items-center gap-1">
-                      <ArrowRight className="h-3 w-3 shrink-0" />
-                      {item.action}
-                    </p>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
 
@@ -806,24 +808,22 @@ export default function RestaurantAnalyticsPage() {
               </h3>
 
               <div className="space-y-2">
-                {[
-                  { name: 'Pizza', pct: 39 },
-                  { name: 'Pasta', pct: 27 },
-                  { name: 'Main Course', pct: 14 },
-                  { name: 'Starters', pct: 11 },
-                  { name: 'Desserts & Drinks', pct: 9 },
-                ].map((c) => (
-                  <div key={c.name} className="flex items-center gap-2 text-xs">
-                    <span className="w-28 text-zinc-300 font-medium">{c.name}</span>
-                    <div className="h-2 flex-1 rounded-full bg-white/5 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#FCD223]"
-                        style={{ width: `${c.pct}%` }}
-                      />
+                {categoryBreakdown.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-zinc-500">No category orders recorded yet.</p>
+                ) : (
+                  categoryBreakdown.map((c) => (
+                    <div key={c.name} className="flex items-center gap-2 text-xs">
+                      <span className="w-28 text-zinc-300 font-medium truncate">{c.name}</span>
+                      <div className="h-2 flex-1 rounded-full bg-white/5 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#FCD223]"
+                          style={{ width: `${Math.min(100, c.sharePct)}%` }}
+                        />
+                      </div>
+                      <span className="w-10 text-right font-mono text-zinc-400">{c.sharePct}%</span>
                     </div>
-                    <span className="w-10 text-right font-mono text-zinc-400">{c.pct}%</span>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>

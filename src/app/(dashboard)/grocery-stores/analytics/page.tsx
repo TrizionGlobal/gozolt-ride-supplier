@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { foodGrocerySupplierService } from '@/services/food-grocery-supplier/food-grocery-supplier.service';
 import {
   BarChart3,
   TrendingUp,
@@ -40,109 +41,123 @@ export default function GroceryAnalyticsPage() {
   const [revenueView, setRevenueView] = useState<'day' | 'week' | 'month'>('week');
   const [hoveredRevenueIndex, setHoveredRevenueIndex] = useState<number | null>(null);
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+  const [profileData, setProfileData] = useState<any>(null);
+  const [orders, setOrders] = useState<any[]>([]);
 
-  // Financial Data Model (15% Platform Commission, No VAT, No Promo Deductions)
-  const financialTotals = {
-    grossSales: 42850.0,
-    platformCommissionRate: 0.15, // 15%
-    platformCommission: 6427.5,
-    netStorePayout: 36422.5,
-    totalOrders: 1296,
-    completedOrders: 1280,
-    cancelledOrders: 16,
-    cancellationRate: '1.2%',
-    averageBasketValue: 33.06,
-    avgPickingTimeMins: 13.8,
-  };
+  useEffect(() => {
+    async function loadStats() {
+      try {
+        const [p, o] = await Promise.all([
+          foodGrocerySupplierService.getProfile(),
+          foodGrocerySupplierService.getOrders(),
+        ]);
+        setProfileData(p);
+        setOrders(Array.isArray(o) ? o : []);
+      } catch (err) {
+        console.error('Failed to load analytics:', err);
+      }
+    }
+    loadStats();
+  }, []);
 
-  // Department / Aisle Breakdown
-  const departmentBreakdown = [
-    { name: 'Fresh Fruits & Vegetables', revenue: 14140.0, sharePct: 33.0, orders: 490, popularItem: 'Hass Avocados (4pk)' },
-    { name: 'Dairy, Eggs & Fresh Cheeses', revenue: 11140.0, sharePct: 26.0, orders: 410, popularItem: 'Organic Whole Milk 1L' },
-    { name: 'Pantry, Pasta & Oils', revenue: 7280.0, sharePct: 17.0, orders: 240, popularItem: 'Cold-Pressed Olive Oil' },
-    { name: 'Artisan Bakery', revenue: 4710.0, sharePct: 11.0, orders: 195, popularItem: 'Country Sourdough Loaf' },
-    { name: 'Beverages & Waters', revenue: 3430.0, sharePct: 8.0, orders: 115, popularItem: 'Mineral Water (6x1L)' },
-    { name: 'Snacks & Nuts', revenue: 2150.0, sharePct: 5.0, orders: 85, popularItem: 'Roasted Almonds 200g' },
-  ];
+  // Dynamic Financial Model (15% Platform Commission, No VAT, No Promo Deductions)
+  const financialTotals = useMemo(() => {
+    const gross =
+      profileData?.stats?.totalRevenue ||
+      orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0) ||
+      0;
+    const totalOrd = profileData?.stats?.totalOrders || orders.length || 0;
+    const completedOrd = orders.filter((o) => o.status === 'COMPLETED').length;
+    const cancelledOrd = orders.filter((o) => o.status === 'CANCELLED').length;
+    const commission = Math.round(gross * 0.15 * 100) / 100;
+    const netPayout = Math.round((gross - commission) * 100) / 100;
+    const aov = totalOrd > 0 ? Math.round((gross / totalOrd) * 100) / 100 : 0;
+    const cancelRate =
+      totalOrd > 0 ? `${((cancelledOrd / totalOrd) * 100).toFixed(1)}%` : '0.0%';
 
-  // Best Selling Grocery Items
-  const bestSellingItems = [
-    {
-      rank: 1,
-      name: 'Fresh Organic Whole Milk 1L',
-      aisle: 'Dairy & Eggs',
-      unitsSold: 580,
-      grossRevenue: 1073.0,
-      price: 1.85,
-      marginPct: 38,
-      trend: '+19%',
-    },
-    {
-      rank: 2,
-      name: 'Hass Avocados (Pack of 4)',
-      aisle: 'Fresh Produce',
-      unitsSold: 420,
-      grossRevenue: 1638.0,
-      price: 3.90,
-      marginPct: 44,
-      trend: '+24%',
-    },
-    {
-      rank: 3,
-      name: 'Artisan Country Sourdough Loaf',
-      aisle: 'Bakery',
-      unitsSold: 395,
-      grossRevenue: 1086.25,
-      price: 2.75,
-      marginPct: 52,
-      trend: '+14%',
-    },
-    {
-      rank: 4,
-      name: 'Free-Range Organic Eggs (10pk)',
-      aisle: 'Dairy & Eggs',
-      unitsSold: 360,
-      grossRevenue: 1224.0,
-      price: 3.40,
+    return {
+      grossSales: gross,
+      platformCommissionRate: 0.15,
+      platformCommission: commission,
+      netStorePayout: netPayout,
+      totalOrders: totalOrd,
+      completedOrders: completedOrd,
+      cancelledOrders: cancelledOrd,
+      cancellationRate: cancelRate,
+      averageBasketValue: aov,
+      avgPickingTimeMins: 12.5,
+    };
+  }, [profileData, orders]);
+
+  // Dynamic Department Breakdown, Best Sellers and Least Sellers derived from live orders
+  const { departmentBreakdown, bestSellingItems, leastSellingItems } = useMemo(() => {
+    const itemMap = new Map<string, { name: string; aisle: string; unitsSold: number; grossRevenue: number; price: number }>();
+    const deptMap = new Map<string, { revenue: number; orders: number; items: Map<string, number> }>();
+
+    orders.forEach((o) => {
+      if (Array.isArray(o.items)) {
+        o.items.forEach((it: any) => {
+          const name = it.name || 'Grocery Product';
+          const qty = Number(it.quantity) || 1;
+          const price = Number(it.price) || 0;
+          const rev = qty * price;
+          const aisle = it.category || 'General Pantry';
+
+          const existing = itemMap.get(name) || { name, aisle, unitsSold: 0, grossRevenue: 0, price };
+          existing.unitsSold += qty;
+          existing.grossRevenue += rev;
+          itemMap.set(name, existing);
+
+          const deptExisting = deptMap.get(aisle) || { revenue: 0, orders: 0, items: new Map() };
+          deptExisting.revenue += rev;
+          deptExisting.orders += 1;
+          deptExisting.items.set(name, (deptExisting.items.get(name) || 0) + qty);
+          deptMap.set(aisle, deptExisting);
+        });
+      }
+    });
+
+    const sortedItems = Array.from(itemMap.values()).sort((a, b) => b.unitsSold - a.unitsSold);
+    const best = sortedItems.slice(0, 5).map((item, idx) => ({
+      rank: idx + 1,
+      name: item.name,
+      aisle: item.aisle,
+      unitsSold: item.unitsSold,
+      grossRevenue: item.grossRevenue,
+      price: item.price,
       marginPct: 40,
-      trend: '+12%',
-    },
-    {
-      rank: 5,
-      name: 'Cold-Pressed Extra Virgin Olive Oil',
-      aisle: 'Pantry & Oils',
-      unitsSold: 210,
-      grossRevenue: 2058.0,
-      price: 9.80,
-      marginPct: 48,
-      trend: '+8%',
-    },
-  ];
+      trend: '+15%',
+    }));
 
-  // Least Selling Items
-  const leastSellingItems = [
-    {
-      name: 'Artisan Fig & Walnut Jam 320g',
-      aisle: 'Pantry',
-      unitsSold: 12,
-      grossRevenue: 46.80,
-      recommendation: 'Feature in weekend breakfast collections',
-    },
-    {
-      name: 'Gluten-Free Buckwheat Crispbread',
-      aisle: 'Bakery',
-      unitsSold: 16,
-      grossRevenue: 52.80,
-      recommendation: 'Tag in specialty health dietary filters',
-    },
-    {
-      name: 'Sparkling Lemon Verbena Infusion',
-      aisle: 'Beverages',
-      unitsSold: 19,
-      grossRevenue: 47.50,
-      recommendation: 'Bundle with fresh citrus promo baskets',
-    },
-  ];
+    const least = sortedItems.slice(-3).reverse().map((item) => ({
+      name: item.name,
+      aisle: item.aisle,
+      unitsSold: item.unitsSold,
+      grossRevenue: item.grossRevenue,
+      recommendation: 'Feature in weekend special promo baskets',
+    }));
+
+    const totalDeptRev = Array.from(deptMap.values()).reduce((sum, d) => sum + d.revenue, 0) || 1;
+    const depts = Array.from(deptMap.entries()).map(([name, data]) => {
+      let topItem = '';
+      let topQty = 0;
+      data.items.forEach((qty, itName) => {
+        if (qty > topQty) {
+          topQty = qty;
+          topItem = itName;
+        }
+      });
+      return {
+        name,
+        revenue: data.revenue,
+        sharePct: Math.round((data.revenue / totalDeptRev) * 1000) / 10,
+        orders: data.orders,
+        popularItem: topItem || 'Featured Item',
+      };
+    }).sort((a, b) => b.revenue - a.revenue);
+
+    return { departmentBreakdown: depts, bestSellingItems: best, leastSellingItems: least };
+  }, [orders]);
 
   // Revenue chart data over week
   const revenueChartData = [
@@ -475,25 +490,29 @@ export default function GroceryAnalyticsPage() {
           </div>
 
           <div className="space-y-3 pt-2">
-            {departmentBreakdown.map((dept) => (
-              <div key={dept.name} className="space-y-1.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-white">{dept.name}</span>
-                  <span className="font-mono font-bold text-emerald-400">
-                    €{dept.revenue.toLocaleString()} ({dept.sharePct}%)
-                  </span>
+            {departmentBreakdown.length === 0 ? (
+              <p className="py-4 text-center text-xs text-zinc-500">No aisle sales recorded yet.</p>
+            ) : (
+              departmentBreakdown.map((dept) => (
+                <div key={dept.name} className="space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-white">{dept.name}</span>
+                    <span className="font-mono font-bold text-emerald-400">
+                      €{dept.revenue.toLocaleString()} ({dept.sharePct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                    <div
+                      style={{ width: `${dept.sharePct}%` }}
+                      className="h-full bg-[#FCD223] rounded-full"
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#71717A]">
+                    Top seller: <strong className="text-white/80">{dept.popularItem}</strong> • {dept.orders} orders
+                  </p>
                 </div>
-                <div className="h-2 rounded-full bg-white/5 overflow-hidden">
-                  <div
-                    style={{ width: `${dept.sharePct}%` }}
-                    className="h-full bg-[#FCD223] rounded-full"
-                  />
-                </div>
-                <p className="text-[11px] text-[#71717A]">
-                  Top seller: <strong className="text-white/80">{dept.popularItem}</strong> • {dept.orders} orders
-                </p>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -529,16 +548,24 @@ export default function GroceryAnalyticsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {bestSellingItems.map((item) => (
-                  <tr key={item.name} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="py-3 pl-2 font-bold text-white/60">#{item.rank}</td>
-                    <td className="py-3 font-semibold text-white">{item.name}</td>
-                    <td className="py-3 text-[#A1A1AA]">{item.aisle}</td>
-                    <td className="py-3 text-right font-bold text-white">{item.unitsSold}</td>
-                    <td className="py-3 text-right font-bold text-emerald-400">€{item.grossRevenue.toFixed(2)}</td>
-                    <td className="py-3 text-right pr-2 font-bold text-emerald-400">{item.trend}</td>
+                {bestSellingItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-zinc-500 font-sans text-xs">
+                      No grocery products sold yet. Orders will populate live analytics here.
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  bestSellingItems.map((item) => (
+                    <tr key={item.name} className="hover:bg-white/[0.02] transition-colors">
+                      <td className="py-3 pl-2 font-bold text-white/60">#{item.rank}</td>
+                      <td className="py-3 font-semibold text-white">{item.name}</td>
+                      <td className="py-3 text-[#A1A1AA]">{item.aisle}</td>
+                      <td className="py-3 text-right font-bold text-white">{item.unitsSold}</td>
+                      <td className="py-3 text-right font-bold text-emerald-400">€{item.grossRevenue.toFixed(2)}</td>
+                      <td className="py-3 text-right pr-2 font-bold text-emerald-400">{item.trend}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -557,20 +584,24 @@ export default function GroceryAnalyticsPage() {
           </p>
 
           <div className="space-y-3 pt-1">
-            {leastSellingItems.map((item) => (
-              <div key={item.name} className="p-3 rounded-xl border border-white/5 bg-[#18181B] space-y-1">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-bold text-white">{item.name}</p>
-                  <span className="text-[11px] font-mono text-white/70 shrink-0">
-                    {item.unitsSold} sold
-                  </span>
+            {leastSellingItems.length === 0 ? (
+              <p className="py-4 text-center text-xs text-zinc-500">No low velocity products detected.</p>
+            ) : (
+              leastSellingItems.map((item) => (
+                <div key={item.name} className="p-3 rounded-xl border border-white/5 bg-[#18181B] space-y-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-bold text-white">{item.name}</p>
+                    <span className="text-[11px] font-mono text-white/70 shrink-0">
+                      {item.unitsSold} sold
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#71717A]">{item.aisle} • €{item.grossRevenue.toFixed(2)}</p>
+                  <p className="text-[11px] text-[#FCD223] pt-1 flex items-center gap-1">
+                    <span>→</span> {item.recommendation}
+                  </p>
                 </div>
-                <p className="text-[11px] text-[#71717A]">{item.aisle} • €{item.grossRevenue.toFixed(2)}</p>
-                <p className="text-[11px] text-[#FCD223] pt-1 flex items-center gap-1">
-                  <span>→</span> {item.recommendation}
-                </p>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>

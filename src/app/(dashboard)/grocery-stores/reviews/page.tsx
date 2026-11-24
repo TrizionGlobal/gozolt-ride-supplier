@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { foodGrocerySupplierService } from '@/services/food-grocery-supplier/food-grocery-supplier.service';
 import {
   Star,
   ThumbsUp,
@@ -42,92 +43,48 @@ export interface GroceryCustomerReview {
   reviewDate: string;
 }
 
-const INITIAL_GROCERY_REVIEWS: GroceryCustomerReview[] = [
-  {
-    id: 'rev-1',
-    customerName: 'Gianluca Borg',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-GR-4192',
-    orderItems: ['2x Fresh Organic Whole Milk 1L', '1x Hass Avocados (Pack of 4)', '1x Country Sourdough'],
-    orderTotal: 38.40,
-    rating: 5,
-    reviewTitle: 'Fresh produce and nicely packed chilled items!',
-    reviewComment:
-      'The milk and butter arrived in an insulated chilled bag with ice packs. The sourdough was still warm and crisp. Best supermarket delivery service in Valletta!',
-    reviewDate: '2026-11-15 18:24',
-  },
-  {
-    id: 'rev-2',
-    customerName: 'Clara Camilleri',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-GR-4191',
-    orderItems: ['1x Olive Oil 750ml', '4x Penne Rigate 500g', '2x Mineral Water 6pk'],
-    orderTotal: 62.80,
-    rating: 5,
-    reviewTitle: 'Very prompt courier delivery and undamaged heavy bottles',
-    reviewComment:
-      'Ordered two cases of sparkling water and olive oil glass bottles. Everything arrived packed in sturdy double-walled cardboard without any breakages.',
-    reviewDate: '2026-11-14 14:10',
-  },
-  {
-    id: 'rev-3',
-    customerName: 'Michael Abone',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-GR-4188',
-    orderItems: ['2x Free-Range Eggs (10pk)', '2x Farmhouse Butter 250g', '1x Orange Juice 1L'],
-    orderTotal: 23.40,
-    rating: 5,
-    reviewTitle: 'Super fresh farm eggs',
-    reviewComment:
-      'None of the eggs were cracked and expiry date was two weeks out. Great quality check by the store pickers.',
-    reviewDate: '2026-11-13 11:35',
-  },
-  {
-    id: 'rev-4',
-    customerName: 'Kirsten Vella',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-GR-4172',
-    orderItems: ['1x Roasted Almonds 200g', '2x Dark Chocolate Bars', '1x Sea Salt Crackers'],
-    orderTotal: 18.20,
-    rating: 4,
-    reviewTitle: 'Good pantry selection, slightly late courier',
-    reviewComment:
-      'All snacks and chocolates were in great condition. Courier took about 35 minutes instead of the estimated 25, but otherwise wonderful.',
-    reviewDate: '2026-11-12 20:50',
-  },
-  {
-    id: 'rev-5',
-    customerName: 'Mark Galea',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-GR-4160',
-    orderItems: ['1x Eco Paper Towels (4pk)', '1x Biodegradable Dish Soap', '2x Trash Bags (20L)'],
-    orderTotal: 16.90,
-    rating: 5,
-    reviewTitle: 'Great eco-friendly cleaning supplies',
-    reviewComment:
-      'Love that they stock biodegradable household items and plastic-free packaging. Will definitely order our monthly essentials here.',
-    reviewDate: '2026-11-11 16:15',
-  },
-  {
-    id: 'rev-6',
-    customerName: 'Elena Vassallo',
-    isVerifiedBuyer: true,
-    orderNumber: '#GZ-GR-4145',
-    orderItems: ['1x Greek Yogurt 1kg', '1x Wildflower Honey 500g', '1x Granola 400g'],
-    orderTotal: 21.60,
-    rating: 5,
-    reviewTitle: 'Perfect breakfast grocery restock',
-    reviewComment:
-      'Placed order at 08:00 AM and had breakfast groceries at my door by 08:35 AM. Flawless service!',
-    reviewDate: '2026-11-10 08:45',
-  },
-];
+const INITIAL_GROCERY_REVIEWS: GroceryCustomerReview[] = [];
 
 export default function GroceryReviewsPage() {
-  const [reviews] = useState<GroceryCustomerReview[]>(INITIAL_GROCERY_REVIEWS);
+  const [reviews, setReviews] = useState<GroceryCustomerReview[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRating, setSelectedRating] = useState<number | 'ALL'>('ALL');
   const [viewingReview, setViewingReview] = useState<GroceryCustomerReview | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadReviews() {
+      try {
+        const completed = await foodGrocerySupplierService.getOrders('completed');
+        if (Array.isArray(completed)) {
+          const list: GroceryCustomerReview[] = [];
+          completed.forEach((o: any) => {
+            if (o.rating || o.orderRating) {
+              const r = o.rating || o.orderRating;
+              list.push({
+                id: r.id || o.id,
+                customerName: o.customerName || 'Verified Shopper',
+                isVerifiedBuyer: true,
+                orderNumber: o.formattedBookingId || `#GZ-${o.id.slice(0, 6)}`,
+                orderItems: (o.items || []).map((it: any) => `${it.quantity}x ${it.name}`),
+                orderTotal: o.totalAmount,
+                rating: Number(r.rating || r.businessRating || 5),
+                reviewTitle: r.title || 'Supermarket Order Feedback',
+                reviewComment: r.comment || r.feedback || 'Fresh products and prompt delivery.',
+                reviewDate: new Date(r.createdAt || o.createdAt).toLocaleDateString(),
+              });
+            }
+          });
+          setReviews(list);
+        }
+      } catch (err) {
+        console.error('Failed to load reviews:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadReviews();
+  }, []);
 
   // Filter reviews
   const filteredReviews = reviews.filter((rev) => {

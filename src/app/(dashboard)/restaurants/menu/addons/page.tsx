@@ -49,47 +49,48 @@ export default function RestaurantAddonsPage() {
   const [selectedFoodItemId, setSelectedFoodItemId] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
-    async function loadAddons() {
-      try {
-        const res = await foodGrocerySupplierService.getMenu();
-        if (res && res.items) {
-          setAvailableFoodItems(
-            res.items.map((it) => ({
-              id: it.id,
-              name: it.name,
-              category: it.category || 'General',
-            }))
-          );
-          const list: FoodAddon[] = [];
-          res.items.forEach((it) => {
-            if (it.modifierGroups) {
-              it.modifierGroups.forEach((mg: any) => {
-                (mg.options || []).forEach((opt: any) => {
-                  list.push({
-                    id: opt.id || `${it.id}-${opt.name}`,
-                    name: opt.name,
-                    foodItemId: it.id,
-                    foodItemName: it.name,
-                    foodItemCategory: it.category || 'General',
-                    price:
-                      typeof opt.price === 'number'
-                        ? opt.price
-                        : typeof opt.priceAdjustment === 'number'
-                        ? opt.priceAdjustment
-                        : parseFloat(opt.priceAdjustment ?? opt.price) || 0,
-                    isAvailable: opt.isAvailable ?? true,
-                  });
+  const loadAddons = async () => {
+    try {
+      const res = await foodGrocerySupplierService.getMenu();
+      if (res && res.items) {
+        setAvailableFoodItems(
+          res.items.map((it) => ({
+            id: it.id,
+            name: it.name,
+            category: it.category || 'General',
+          }))
+        );
+        const list: FoodAddon[] = [];
+        res.items.forEach((it) => {
+          if (it.modifierGroups) {
+            it.modifierGroups.forEach((mg: any) => {
+              (mg.options || []).forEach((opt: any) => {
+                list.push({
+                  id: opt.id || `${it.id}-${opt.name}`,
+                  name: opt.name,
+                  foodItemId: it.id,
+                  foodItemName: it.name,
+                  foodItemCategory: it.category || 'General',
+                  price:
+                    typeof opt.price === 'number'
+                      ? opt.price
+                      : typeof opt.priceAdjustment === 'number'
+                      ? opt.priceAdjustment
+                      : parseFloat(opt.priceAdjustment ?? opt.price) || 0,
+                  isAvailable: opt.isAvailable ?? true,
                 });
               });
-            }
-          });
-          setAddons(list);
-        }
-      } catch (err) {
-        console.warn('Failed to load menu addons:', err);
+            });
+          }
+        });
+        setAddons(list);
       }
+    } catch (err) {
+      console.warn('Failed to load menu addons:', err);
     }
+  };
+
+  useEffect(() => {
     loadAddons();
   }, []);
 
@@ -365,24 +366,10 @@ export default function RestaurantAddonsPage() {
         })),
       );
 
-      const updatedDishAddons: FoodAddon[] = sortedValidRows.map((row, idx) => ({
-        id: row.id || `add-${Date.now()}-${idx}`,
-        name: row.name.trim(),
-        foodItemId: matchedDish.id,
-        foodItemName: matchedDish.name,
-        foodItemCategory: matchedDish.category,
-        price: parseFloat(row.price) || 0,
-        isAvailable: row.isAvailable !== false,
-      }));
-
-      // Prepend updated dish addons so this dish appears at the first place on the table
-      setAddons((prev) => {
-        const remaining = prev.filter((a) => a.foodItemId !== matchedDish.id);
-        return [...updatedDishAddons, ...remaining];
-      });
+      await loadAddons();
 
       toast.success('Add-ons Saved', {
-        description: `${updatedDishAddons.length} add-on(s) configured for ${matchedDish.name}.`,
+        description: `${sortedValidRows.length} add-on(s) configured for ${matchedDish.name}.`,
       });
 
       setIsFormOpen(false);

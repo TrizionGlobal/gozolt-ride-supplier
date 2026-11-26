@@ -110,7 +110,7 @@ export const SIDEBAR_ITEMS = [
   { label: 'Reports & Analytics', href: '/restaurants/analytics', icon: BarChart3, module: 'RESTAURANT' },
 
   { label: 'Dashboard', href: '/grocery-stores/dashboard', icon: LayoutDashboard, module: 'GROCERY_STORE' },
-  { label: 'Aisles & Categories', href: '/grocery-stores/categories', icon: FolderPlus, module: 'GROCERY_STORE' },
+  { label: 'Product Categories', href: '/grocery-stores/categories', icon: FolderPlus, module: 'GROCERY_STORE' },
   { label: 'Grocery Products', href: '/grocery-stores/products', icon: ShoppingBag, module: 'GROCERY_STORE' },
   { label: 'Product Variants', href: '/grocery-stores/variants', icon: Layers, module: 'GROCERY_STORE' },
   { label: 'Orders', href: '/grocery-stores/orders', icon: ClipboardList, module: 'GROCERY_STORE' },

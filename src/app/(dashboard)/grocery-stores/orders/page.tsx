@@ -51,6 +51,31 @@ type OrderStatusTab =
   | 'COMPLETED'
   | 'CANCELLED';
 
+function getModifiersList(modifiers: any): string[] {
+  if (!modifiers) return [];
+  let list = modifiers;
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      return [list];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+
+  return list
+    .map((m: any) => {
+      if (typeof m === 'string') return m;
+      if (!m || typeof m !== 'object') return String(m);
+      const rawName = m.name || m.title || m.label || m.optionName || 'Add-on';
+      const qty = m.quantity || m.count || 1;
+      const cleanName = rawName.replace(/\s*\(\+?€[0-9.]+\)/g, '').trim();
+      const hasQty = /\(\d+\s*[x×X]\)/.test(cleanName);
+      return (!hasQty && qty > 1) ? `${cleanName} (${qty}×)` : cleanName;
+    })
+    .filter(Boolean);
+}
+
 export default function GroceryOrdersPage() {
   const [orders, setOrders] = useState<SupplierOrder[]>([]);
   const [activeTab, setActiveTab] = useState<OrderStatusTab>('ALL');
@@ -405,28 +430,46 @@ export default function GroceryOrdersPage() {
                     <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                       {order.items.map((item) => {
                         const isChecked = !!pickedItems[item.id];
+                        const modifiersList = getModifiersList(item.modifiers);
                         return (
                           <div
                             key={item.id}
                             onClick={() => toggleItemPicked(item.id)}
                             className={cn(
-                              'flex items-center justify-between p-2 rounded-lg cursor-pointer transition-colors text-xs',
+                              'p-2 rounded-lg cursor-pointer transition-colors text-xs',
                               isChecked ? 'bg-emerald-500/10 text-emerald-300' : 'bg-white/[0.02] text-white hover:bg-white/[0.05]'
                             )}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
-                              {isChecked ? (
-                                <CheckSquare className="h-4 w-4 text-emerald-400 shrink-0" />
-                              ) : (
-                                <Square className="h-4 w-4 text-[#71717A] shrink-0" />
-                              )}
-                              <span className={cn('truncate', isChecked && 'line-through text-white/60')}>
-                                <strong className="text-white">{item.quantity}x</strong> {item.name}
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {isChecked ? (
+                                  <CheckSquare className="h-4 w-4 text-emerald-400 shrink-0" />
+                                ) : (
+                                  <Square className="h-4 w-4 text-[#71717A] shrink-0" />
+                                )}
+                                <span className={cn('truncate', isChecked && 'line-through text-white/60')}>
+                                  <strong className="text-white">{item.quantity}x</strong> {item.name}
+                                </span>
+                              </div>
+                              <span className="text-[11px] font-mono font-bold text-white shrink-0 ml-2">
+                                €{item.lineTotal.toFixed(2)}
                               </span>
                             </div>
-                            <span className="text-[11px] font-mono font-bold text-white shrink-0 ml-2">
-                              €{item.lineTotal.toFixed(2)}
-                            </span>
+                            {modifiersList.length > 0 && (
+                              <div className="mt-1 pl-6 space-y-0.5">
+                                {modifiersList.map((modName, mIdx) => (
+                                  <p key={mIdx} className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
+                                    <span className="text-amber-400/70 font-bold">•</span>
+                                    <span>{modName}</span>
+                                  </p>
+                                ))}
+                              </div>
+                            )}
+                            {item.instructions && (
+                              <p className="mt-0.5 pl-6 text-[11px] text-zinc-400 italic">
+                                "{item.instructions}"
+                              </p>
+                            )}
                           </div>
                         );
                       })}
@@ -552,19 +595,32 @@ export default function GroceryOrdersPage() {
                   Itemized Grocery Baskets ({selectedOrder.items.length})
                 </p>
                 <div className="space-y-1.5 divide-y divide-white/5">
-                  {selectedOrder.items.map((it) => (
-                    <div key={it.id} className="pt-1.5 flex justify-between">
-                      <div>
-                        <p className="font-semibold text-white">
-                          {it.quantity}x {it.name}
-                        </p>
-                        {it.instructions && (
-                          <p className="text-[11px] text-[#FCD223] italic">Note: {it.instructions}</p>
-                        )}
+                  {selectedOrder.items.map((it) => {
+                    const modifiersList = getModifiersList(it.modifiers);
+                    return (
+                      <div key={it.id} className="pt-1.5 flex justify-between items-start">
+                        <div>
+                          <p className="font-semibold text-white">
+                            {it.quantity}x {it.name}
+                          </p>
+                          {modifiersList.length > 0 && (
+                            <div className="pl-3 mt-0.5 space-y-0.5">
+                              {modifiersList.map((modName, mIdx) => (
+                                <p key={mIdx} className="text-[11px] text-amber-300 flex items-center gap-1.5">
+                                  <span className="text-amber-400/70 font-bold">•</span>
+                                  <span>{modName}</span>
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                          {it.instructions && (
+                            <p className="text-[11px] text-[#FCD223] italic mt-0.5 pl-3">Note: {it.instructions}</p>
+                          )}
+                        </div>
+                        <p className="font-mono font-bold text-white shrink-0 ml-2">€{it.lineTotal.toFixed(2)}</p>
                       </div>
-                      <p className="font-mono font-bold text-white">€{it.lineTotal.toFixed(2)}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 

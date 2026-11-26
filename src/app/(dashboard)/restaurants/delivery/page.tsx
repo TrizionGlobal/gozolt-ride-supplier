@@ -51,6 +51,7 @@ import { foodGrocerySupplierService } from '@/services/food-grocery-supplier/foo
 // ── Types ───────────────────────────────────────────────────────────────────
 
 export type DeliveryStatus =
+  | 'AWAITING_COURIER'
   | 'COURIER_ASSIGNED'
   | 'DRIVER_ARRIVING'
   | 'AT_RESTAURANT'
@@ -143,11 +144,12 @@ export default function RestaurantDeliveryPage() {
       const raw = await foodGrocerySupplierService.getOrders();
       if (Array.isArray(raw)) {
         const mapped: DeliveryOrder[] = raw.map((o) => {
-          let deliveryStatus: DeliveryOrder['deliveryStatus'] = 'COURIER_ASSIGNED';
+          const hasDriver = !!o.driverName;
+          let deliveryStatus: DeliveryOrder['deliveryStatus'] = hasDriver ? 'COURIER_ASSIGNED' : 'AWAITING_COURIER';
           let handoverStatus: DeliveryOrder['handoverStatus'] = 'PREPARING';
 
           if (o.status === 'READY_FOR_PICKUP') {
-            deliveryStatus = 'AT_RESTAURANT';
+            deliveryStatus = hasDriver ? 'AT_RESTAURANT' : 'AWAITING_COURIER';
             handoverStatus = 'READY_AT_COUNTER';
           } else if (
             o.status === 'PICKED_UP' ||
@@ -160,8 +162,11 @@ export default function RestaurantDeliveryPage() {
           } else if (o.status === 'COMPLETED') {
             deliveryStatus = 'DELIVERED';
             handoverStatus = 'HANDED_OVER';
-          } else if (o.driverName) {
+          } else if (hasDriver) {
             deliveryStatus = 'DRIVER_ARRIVING';
+            handoverStatus = 'PREPARING';
+          } else {
+            deliveryStatus = 'AWAITING_COURIER';
             handoverStatus = 'PREPARING';
           }
 
@@ -184,10 +189,10 @@ export default function RestaurantDeliveryPage() {
             deliveryStatus,
             handoverStatus,
             orderStatus: o.status || 'ORDER_PLACED',
-            driverName: o.driverName || 'Gozolt Courier Fleet',
-            driverPhone: o.driverPhone || '+356 7900 0000',
-            driverVehicle: 'Gozolt Fleet Vehicle',
-            driverPlate: 'GZ-FLEET',
+            driverName: o.driverName || 'Awaiting Courier...',
+            driverPhone: o.driverPhone || '',
+            driverVehicle: hasDriver ? 'Gozolt Courier' : '—',
+            driverPlate: hasDriver ? 'Assigned' : '—',
             collectionTime: new Date(o.createdAt).toLocaleTimeString([], {
               hour: '2-digit',
               minute: '2-digit',
@@ -613,6 +618,8 @@ export default function RestaurantDeliveryPage() {
                           <Badge
                             className={cn(
                               'text-[10px] font-bold border font-mono',
+                              order.deliveryStatus === 'AWAITING_COURIER' &&
+                                'border-amber-500/30 bg-amber-500/10 text-amber-400 animate-pulse',
                               order.deliveryStatus === 'AT_RESTAURANT' &&
                                 'border-purple-500/30 bg-purple-500/10 text-purple-400 animate-pulse',
                               order.deliveryStatus === 'DRIVER_ARRIVING' &&
@@ -667,22 +674,34 @@ export default function RestaurantDeliveryPage() {
                       {/* Middle: Driver & Contact (Subject to permissions) */}
                       <div className="rounded-xl border border-white/5 bg-[#18181B] p-3.5 space-y-2 lg:min-w-[280px]">
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <div className="rounded-full bg-[#FCD223]/10 p-1.5 text-[#FCD223]">
-                              <UserCheck className="h-4 w-4" />
+                          {order.driverPhone ? (
+                            <div className="flex items-center gap-2">
+                              <div className="rounded-full bg-[#FCD223]/10 p-1.5 text-[#FCD223]">
+                                <UserCheck className="h-4 w-4" />
+                              </div>
+                              <div>
+                                <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                                  {order.driverName}
+                                  <span className="text-[10px] text-zinc-500 font-normal">
+                                    ({order.driverVehicle})
+                                  </span>
+                                </p>
+                                <p className="text-[10px] text-zinc-400 font-mono">
+                                  Plate: {order.driverPlate}
+                                </p>
+                              </div>
                             </div>
-                            <div>
-                              <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                                {order.driverName}
-                                <span className="text-[10px] text-zinc-500 font-normal">
-                                  ({order.driverVehicle})
-                                </span>
-                              </p>
-                              <p className="text-[10px] text-zinc-400 font-mono">
-                                Plate: {order.driverPlate}
-                              </p>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <div className="rounded-full bg-amber-500/10 p-1.5 text-amber-400">
+                                <Clock className="h-4 w-4 animate-spin text-amber-400" />
+                              </div>
+                              <div>
+                                <p className="text-xs font-bold text-amber-300">Searching for Courier</p>
+                                <p className="text-[10px] text-zinc-400">Awaiting acceptance from driver app</p>
+                              </div>
                             </div>
-                          </div>
+                          )}
 
                           <Badge
                             className={cn(
@@ -711,32 +730,41 @@ export default function RestaurantDeliveryPage() {
                         </div>
 
                         {/* Driver Contact - Subject to Permissions */}
-                        <div className="flex items-center justify-between pt-1 border-t border-white/5">
-                          <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-                            <Phone className="h-3.5 w-3.5 text-zinc-500" />
-                            <span className="font-mono text-xs text-white">
-                              {isContactRevealed
-                                ? order.driverPhone
-                                : `${order.driverPhone.slice(0, 8)}••••`}
-                            </span>
-                          </div>
+                        {order.driverPhone ? (
+                          <div className="flex items-center justify-between pt-1 border-t border-white/5">
+                            <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+                              <Phone className="h-3.5 w-3.5 text-zinc-500" />
+                              <span className="font-mono text-xs text-white">
+                                {isContactRevealed
+                                  ? order.driverPhone
+                                  : `${order.driverPhone.slice(0, 8)}••••`}
+                              </span>
+                            </div>
 
-                          <button
-                            onClick={() => toggleContactReveal(order.id)}
-                            className="flex items-center gap-1 text-[11px] text-[#FCD223] hover:underline cursor-pointer"
-                            title="Driver contact protected by privacy policy"
-                          >
-                            {isContactRevealed ? (
-                              <>
-                                <EyeOff className="h-3 w-3" /> Hide
-                              </>
-                            ) : (
-                              <>
-                                <Eye className="h-3 w-3" /> Reveal Contact
-                              </>
-                            )}
-                          </button>
-                        </div>
+                            <button
+                              onClick={() => toggleContactReveal(order.id)}
+                              className="flex items-center gap-1 text-[11px] text-[#FCD223] hover:underline cursor-pointer"
+                              title="Driver contact protected by privacy policy"
+                            >
+                              {isContactRevealed ? (
+                                <>
+                                  <EyeOff className="h-3 w-3" /> Hide
+                                </>
+                              ) : (
+                                <>
+                                  <Eye className="h-3 w-3" /> Reveal Contact
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="pt-1 border-t border-white/5 flex items-center justify-between text-[11px] text-zinc-500 italic">
+                            <span>Awaiting driver acceptance on driver app</span>
+                            <Badge className="border-amber-500/30 bg-amber-500/10 text-amber-400 text-[9px] font-mono">
+                              DISPATCHED
+                            </Badge>
+                          </div>
+                        )}
                       </div>
 
                       {/* Right: Collection Time & Handover Actions */}

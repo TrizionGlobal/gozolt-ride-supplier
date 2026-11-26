@@ -166,9 +166,9 @@ function GroceryVariantsContent() {
   const [formName, setFormName] = useState('');
   const [formPackSize, setFormPackSize] = useState<GroceryPackPreset>('500g');
   const [formSku, setFormSku] = useState('');
-  const [formPrice, setFormPrice] = useState('2.50');
+  const [formPrice, setFormPrice] = useState('');
   const [formPackSpec, setFormPackSpec] = useState('');
-  const [formDisplayOrder, setFormDisplayOrder] = useState(1);
+  const [formDisplayOrder, setFormDisplayOrder] = useState('');
   const [formIsAvailable, setFormIsAvailable] = useState(true);
 
   const capitalizeFirst = (text: string) => {
@@ -197,13 +197,13 @@ function GroceryVariantsContent() {
 
   const handleOpenAdd = () => {
     const defaultProd = baseProducts[0];
-    setFormProductId(defaultProd?.id || 'prod-1');
+    setFormProductId('');
     setFormName('');
-    setFormPackSize('500g');
+    setFormPackSize('' as any);
     setFormSku(`GZ-VAR-${Math.floor(1000 + Math.random() * 9000)}`);
-    setFormPrice('2.50');
+    setFormPrice('');
     setFormPackSpec('');
-    setFormDisplayOrder(variants.length + 1);
+    setFormDisplayOrder('');
     setFormIsAvailable(true);
     setIsAddOpen(true);
   };
@@ -216,7 +216,7 @@ function GroceryVariantsContent() {
     setFormSku(v.sku);
     setFormPrice(v.price.toFixed(2));
     setFormPackSpec(v.packSpec || '');
-    setFormDisplayOrder(v.displayOrder);
+    setFormDisplayOrder(String(v.displayOrder));
     setFormIsAvailable(v.isAvailable);
     setIsEditOpen(true);
   };
@@ -243,6 +243,14 @@ function GroceryVariantsContent() {
 
   const handleSaveAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formProductId) {
+      toast.error('Please select a Parent Grocery Product');
+      return;
+    }
+    if (!formPackSize) {
+      toast.error('Please select a Pack Size Preset');
+      return;
+    }
     if (!formName.trim()) {
       toast.error('Variant / pack name is required');
       return;
@@ -266,7 +274,6 @@ function GroceryVariantsContent() {
       status: 'ACTIVE',
     };
 
-    setVariants((prev) => [...prev, newVar]);
     setIsAddOpen(false);
 
     try {
@@ -279,13 +286,15 @@ function GroceryVariantsContent() {
         displayOrder: newVar.displayOrder,
         isAvailable: newVar.isAvailable,
       });
-    } catch {
-      // optimistic
+      await loadVariants();
+      toast.success('Pack Variant Added', {
+        description: `"${newVar.name}" created at €${newVar.price.toFixed(2)}.`,
+      });
+    } catch (err: any) {
+      toast.error('Failed to add pack variant', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     }
-
-    toast.success('Pack Variant Added', {
-      description: `"${newVar.name}" created at €${newVar.price.toFixed(2)}.`,
-    });
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -312,7 +321,6 @@ function GroceryVariantsContent() {
       isAvailable: formIsAvailable,
     };
 
-    setVariants((prev) => prev.map((v) => (v.id === selectedVariant.id ? updated : v)));
     setIsEditOpen(false);
 
     try {
@@ -325,29 +333,32 @@ function GroceryVariantsContent() {
         displayOrder: updated.displayOrder,
         isAvailable: updated.isAvailable,
       });
-    } catch {
-      // optimistic
+      await loadVariants();
+      toast.success('Pack Variant Updated', {
+        description: `Saved changes for "${updated.name}".`,
+      });
+    } catch (err: any) {
+      toast.error('Failed to update variant', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     }
-
-    toast.success('Pack Variant Updated', {
-      description: `Saved changes for "${updated.name}".`,
-    });
   };
 
   const handleConfirmDelete = async () => {
     if (!selectedVariant) return;
-    setVariants((prev) => prev.filter((v) => v.id !== selectedVariant.id));
     setIsDeleteOpen(false);
 
     try {
       await foodGrocerySupplierService.deleteVariant(selectedVariant.productId, selectedVariant.id);
-    } catch {
-      // optimistic
+      await loadVariants();
+      toast.success('Pack Variant Removed', {
+        description: `"${selectedVariant.name}" has been deleted.`,
+      });
+    } catch (err: any) {
+      toast.error('Failed to delete variant', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     }
-
-    toast.success('Pack Variant Removed', {
-      description: `"${selectedVariant.name}" has been deleted.`,
-    });
   };
 
   return (
@@ -560,8 +571,10 @@ function GroceryVariantsContent() {
               <select
                 value={formProductId}
                 onChange={(e) => setFormProductId(e.target.value)}
+                required
                 className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs font-semibold focus:border-[#FCD223] focus:outline-none"
               >
+                <option value="">Select Parent Grocery Product</option>
                 {baseProducts.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.category})
@@ -578,8 +591,10 @@ function GroceryVariantsContent() {
                 <select
                   value={formPackSize}
                   onChange={(e) => setFormPackSize(e.target.value as any)}
+                  required
                   className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs font-semibold focus:border-[#FCD223] focus:outline-none"
                 >
+                  <option value="">Select Pack Size Preset</option>
                   {PACK_PRESETS.map((p) => (
                     <option key={p.name} value={p.name}>
                       {p.label}
@@ -634,7 +649,7 @@ function GroceryVariantsContent() {
                   max={99}
                   placeholder="Enter Display Order"
                   value={formDisplayOrder}
-                  onChange={(e) => setFormDisplayOrder(parseInt(e.target.value) || 1)}
+                  onChange={(e) => setFormDisplayOrder(e.target.value)}
                   className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
                 />
               </div>
@@ -696,8 +711,10 @@ function GroceryVariantsContent() {
               <select
                 value={formProductId}
                 onChange={(e) => setFormProductId(e.target.value)}
+                required
                 className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs font-semibold focus:border-[#FCD223] focus:outline-none"
               >
+                <option value="">Select Parent Grocery Product</option>
                 {baseProducts.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.category})
@@ -714,8 +731,10 @@ function GroceryVariantsContent() {
                 <select
                   value={formPackSize}
                   onChange={(e) => setFormPackSize(e.target.value as any)}
+                  required
                   className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs font-semibold focus:border-[#FCD223] focus:outline-none"
                 >
+                  <option value="">Select Pack Size Preset</option>
                   {PACK_PRESETS.map((p) => (
                     <option key={p.name} value={p.name}>
                       {p.label}
@@ -770,7 +789,7 @@ function GroceryVariantsContent() {
                   max={99}
                   placeholder="Enter Display Order"
                   value={formDisplayOrder}
-                  onChange={(e) => setFormDisplayOrder(parseInt(e.target.value) || 1)}
+                  onChange={(e) => setFormDisplayOrder(e.target.value)}
                   className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
                 />
               </div>

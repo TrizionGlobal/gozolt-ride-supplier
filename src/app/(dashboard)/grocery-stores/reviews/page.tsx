@@ -86,6 +86,23 @@ export default function GroceryReviewsPage() {
     loadReviews();
   }, []);
 
+  // Dynamic rating summary derived from verified reviews
+  const totalReviewsCount = reviews.length;
+  const averageRating =
+    totalReviewsCount > 0
+      ? (reviews.reduce((sum, r) => sum + r.rating, 0) / totalReviewsCount).toFixed(1)
+      : '5.0';
+  const starDistribution = [5, 4, 3, 2, 1].map((stars) => {
+    const count = reviews.filter((r) => Math.round(r.rating) === stars).length;
+    const pct =
+      totalReviewsCount > 0
+        ? Math.round((count / totalReviewsCount) * 100)
+        : stars === 5
+        ? 100
+        : 0;
+    return { stars, pct, count };
+  });
+
   // Filter reviews
   const filteredReviews = reviews.filter((rev) => {
     const matchesSearch =
@@ -135,17 +152,27 @@ export default function GroceryReviewsPage() {
               Supermarket Average Rating
             </p>
             <div className="flex items-baseline gap-3 mt-3">
-              <span className="text-5xl font-black text-white">4.9</span>
+              <span className="text-5xl font-black text-white">{averageRating}</span>
               <div className="flex items-center gap-1">
                 {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="h-5 w-5 fill-[#FCD223] text-[#FCD223]" />
+                  <Star
+                    key={i}
+                    className={cn(
+                      'h-5 w-5',
+                      i < Math.round(Number(averageRating))
+                        ? 'fill-[#FCD223] text-[#FCD223]'
+                        : 'text-white/20'
+                    )}
+                  />
                 ))}
               </div>
             </div>
           </div>
           <div className="mt-4 pt-4 border-t border-white/5 flex items-center justify-between text-xs text-[#A1A1AA]">
-            <span>Based on 248 verified orders</span>
-            <span className="text-emerald-400 font-bold">Top 5% Supermarket</span>
+            <span>Based on {totalReviewsCount} verified {totalReviewsCount === 1 ? 'order' : 'orders'}</span>
+            <span className="text-emerald-400 font-bold">
+              {totalReviewsCount === 0 ? 'New Store' : 'Verified Score'}
+            </span>
           </div>
         </div>
 
@@ -154,13 +181,7 @@ export default function GroceryReviewsPage() {
           <p className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-3">
             Rating Distribution
           </p>
-          {[
-            { stars: 5, pct: 92, count: 228 },
-            { stars: 4, pct: 6, count: 15 },
-            { stars: 3, pct: 1, count: 3 },
-            { stars: 2, pct: 1, count: 2 },
-            { stars: 1, pct: 0, count: 0 },
-          ].map((row) => (
+          {starDistribution.map((row) => (
             <div key={row.stars} className="flex items-center gap-3 text-xs">
               <span className="w-10 font-bold text-white flex items-center gap-1">
                 {row.stars} <Star className="h-3 w-3 fill-[#FCD223] text-[#FCD223]" />

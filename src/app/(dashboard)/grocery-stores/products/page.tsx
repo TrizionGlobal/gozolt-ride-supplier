@@ -53,6 +53,7 @@ import {
 export interface GroceryProduct {
   id: string;
   name: string;
+  brandName: string;
   sku: string;
   barcode: string;
   category: string;
@@ -66,29 +67,39 @@ export interface GroceryProduct {
   isOrganic: boolean;
   isVegan: boolean;
   isGlutenFree: boolean;
+  isVegetarian: boolean;
   imageUrl: string;
 }
 
 const DEFAULT_GROCERY_PRODUCTS: GroceryProduct[] = [];
+
+const GROCERY_UNIT_OPTIONS = [
+  { label: 'Kilogram (kg)', value: 'kg' },
+  { label: 'Gram (g)', value: 'g' },
+  { label: 'Litre (L)', value: 'L' },
+  { label: 'Millilitre (ml)', value: 'ml' },
+  { label: 'Piece (pc)', value: 'pc' },
+  { label: 'Pack', value: 'pack' },
+  { label: 'Packet', value: 'packet' },
+  { label: 'Bottle', value: 'bottle' },
+  { label: 'Box', value: 'box' },
+  { label: 'Can', value: 'can' },
+  { label: 'Dozen', value: 'dozen' },
+  { label: 'Pair', value: 'pair' },
+];
 
 function GroceryProductsContent() {
   const searchParams = useSearchParams();
   const categoryParam = searchParams.get('category');
 
   const [products, setProducts] = useState<GroceryProduct[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [categories, setCategories] = useState<string[]>([
-    'All Aisles',
-    'Fresh Fruits & Vegetables',
-    'Dairy, Eggs & Fresh Cheeses',
-    'Artisan Bakery & Morning Bread',
-    'Pantry, Pasta & Extra Virgin Olive Oils',
-    'Beverages, Spring Water & Juices',
-    'Snacks, Roasted Nuts & Confectionery',
-    'Household & Eco Cleaning Essentials',
+    'All Categories',
   ]);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(categoryParam || 'All Aisles');
+  const [selectedCategory, setSelectedCategory] = useState(categoryParam || 'All Categories');
 
   useEffect(() => {
     if (categoryParam) {
@@ -107,18 +118,22 @@ function GroceryProductsContent() {
 
   // Form Fields
   const [formName, setFormName] = useState('');
+  const [formBrandName, setFormBrandName] = useState('');
   const [formSku, setFormSku] = useState('');
   const [formBarcode, setFormBarcode] = useState('');
   const [formCategory, setFormCategory] = useState('Fresh Fruits & Vegetables');
   const [formDescription, setFormDescription] = useState('');
-  const [formUnitPrice, setFormUnitPrice] = useState('2.50');
-  const [formUnitMeasure, setFormUnitMeasure] = useState('1 Unit');
-  const [formStockCount, setFormStockCount] = useState(25);
+  const [formUnitPrice, setFormUnitPrice] = useState('');
+  const [formQuantity, setFormQuantity] = useState('');
+  const [formUnit, setFormUnit] = useState('');
+  const [formUnitMeasure, setFormUnitMeasure] = useState('');
+  const [formStockCount, setFormStockCount] = useState('');
   const [formIsAvailable, setFormIsAvailable] = useState(true);
   const [formIsPopular, setFormIsPopular] = useState(false);
   const [formIsOrganic, setFormIsOrganic] = useState(false);
   const [formIsVegan, setFormIsVegan] = useState(false);
   const [formIsGlutenFree, setFormIsGlutenFree] = useState(false);
+  const [formIsVegetarian, setFormIsVegetarian] = useState(false);
   const [formImageUrl, setFormImageUrl] = useState('');
 
   // Image upload refs & handlers
@@ -167,19 +182,21 @@ function GroceryProductsContent() {
         const mapped: GroceryProduct[] = menu.items.map((it) => ({
           id: it.id,
           name: it.name,
+          brandName: (it as any).brandName || (it as any).brand || '',
           sku: it.sku || `GZ-PRD-${it.id.slice(0, 4)}`,
           barcode: '80012345' + Math.floor(1000 + Math.random() * 9000),
           category: it.category || 'Pantry, Pasta & Extra Virgin Olive Oils',
           categoryId: it.categoryId || 'aisle-4',
           description: it.description || '',
           unitPrice: it.basePrice || 2.5,
-          unitMeasure: '1 Unit',
-          stockCount: it.isAvailable ? 30 : 0,
+          unitMeasure: (it as any).unitMeasure || '1 Unit',
+          stockCount: (it as any).stockCount ?? (it.isAvailable ? 25 : 0),
           isAvailable: it.isAvailable,
           isPopular: it.isPopular || false,
-          isOrganic: false,
+          isOrganic: Boolean((it as any).isOrganic),
           isVegan: it.isVegan || false,
           isGlutenFree: it.isGlutenFree || false,
+          isVegetarian: Boolean(it.isVegetarian),
           imageUrl: it.imageUrl || it.images?.[0] || 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=400&q=80',
         }));
         setProducts(mapped);
@@ -187,7 +204,11 @@ function GroceryProductsContent() {
         setProducts([]);
       }
       if (menu?.categories && menu.categories.length > 0) {
-        setCategories(['All Aisles', ...menu.categories.map((c) => c.name)]);
+        setCategoryOptions(menu.categories.map((c) => ({ id: c.id, name: c.name })));
+        setCategories(['All Categories', ...menu.categories.map((c) => c.name)]);
+      } else {
+        setCategoryOptions([]);
+        setCategories(['All Categories']);
       }
     } catch (err) {
       console.error('Failed to load grocery products:', err);
@@ -206,10 +227,11 @@ function GroceryProductsContent() {
     return products.filter((prod) => {
       const matchSearch =
         prod.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        prod.brandName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         prod.barcode.includes(searchQuery);
 
       const matchCat =
-        selectedCategory === 'All Aisles' || prod.category === selectedCategory;
+        selectedCategory === 'All Categories' || prod.category === selectedCategory;
 
       const matchStock =
         stockFilter === 'ALL' ||
@@ -222,18 +244,22 @@ function GroceryProductsContent() {
 
   const handleOpenAdd = () => {
     setFormName('');
+    setFormBrandName('');
     setFormSku(`GZ-SKU-${Math.floor(1000 + Math.random() * 9000)}`);
     setFormBarcode(`80012345${Math.floor(1000 + Math.random() * 9000)}`);
-    setFormCategory(categories[1] || 'Fresh Fruits & Vegetables');
+    setFormCategory('');
     setFormDescription('');
-    setFormUnitPrice('2.50');
-    setFormUnitMeasure('1 Unit');
-    setFormStockCount(25);
+    setFormUnitPrice('');
+    setFormQuantity('');
+    setFormUnit('');
+    setFormUnitMeasure('');
+    setFormStockCount('');
     setFormIsAvailable(true);
     setFormIsPopular(false);
     setFormIsOrganic(false);
     setFormIsVegan(false);
     setFormIsGlutenFree(false);
+    setFormIsVegetarian(false);
     setFormImageUrl('');
     setIsAddOpen(true);
   };
@@ -241,18 +267,31 @@ function GroceryProductsContent() {
   const handleOpenEdit = (prod: GroceryProduct) => {
     setSelectedProduct(prod);
     setFormName(prod.name);
+    setFormBrandName(prod.brandName || '');
     setFormSku(prod.sku);
     setFormBarcode(prod.barcode);
     setFormCategory(prod.category);
     setFormDescription(prod.description);
     setFormUnitPrice(prod.unitPrice.toFixed(2));
     setFormUnitMeasure(prod.unitMeasure);
-    setFormStockCount(prod.stockCount);
+    const unitMatch = (prod.unitMeasure || '').trim().match(/^(\d+(?:\.\d+)?)\s*(.+)$/);
+    if (unitMatch) {
+      const matchedOpt = GROCERY_UNIT_OPTIONS.find(
+        (opt) => opt.value.toLowerCase() === unitMatch[2].trim().toLowerCase()
+      );
+      setFormQuantity(unitMatch[1]);
+      setFormUnit(matchedOpt ? matchedOpt.value : '');
+    } else {
+      setFormQuantity('');
+      setFormUnit('');
+    }
+    setFormStockCount(String(prod.stockCount));
     setFormIsAvailable(prod.isAvailable);
     setFormIsPopular(prod.isPopular);
     setFormIsOrganic(prod.isOrganic);
     setFormIsVegan(prod.isVegan);
     setFormIsGlutenFree(prod.isGlutenFree);
+    setFormIsVegetarian(prod.isVegetarian);
     setFormImageUrl(prod.imageUrl);
     setIsEditOpen(true);
   };
@@ -266,72 +305,103 @@ function GroceryProductsContent() {
     );
     try {
       await foodGrocerySupplierService.toggleProductAvailability(prod.id, newStatus);
-    } catch {
-      // optimistic fallback
+      toast.success(
+        newStatus ? `"${prod.name}" marked IN STOCK` : `"${prod.name}" marked OUT OF STOCK`,
+        {
+          description: newStatus
+            ? 'Item is immediately available on the customer grocery app.'
+            : 'Item disabled from checkout to prevent unfulfillable orders.',
+        }
+      );
+    } catch (err: any) {
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === prod.id ? { ...p, isAvailable: prod.isAvailable, stockCount: prod.stockCount } : p
+        )
+      );
+      toast.error('Failed to update stock status', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     }
-    toast.success(
-      newStatus ? `"${prod.name}" marked IN STOCK` : `"${prod.name}" marked OUT OF STOCK`,
-      {
-        description: newStatus
-          ? 'Item is immediately available on the customer grocery app.'
-          : 'Item disabled from checkout to prevent unfulfillable orders.',
-      }
-    );
   };
 
   const handleSaveAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formCategory) {
+      toast.error('Please select a Product Category');
+      return;
+    }
     if (!formName.trim()) {
       toast.error('Product name is required');
       return;
     }
+    if (!formQuantity.trim() || Number(formQuantity) <= 0) {
+      toast.error('Please enter a valid quantity');
+      return;
+    }
+    if (!formUnit) {
+      toast.error('Please select a unit');
+      return;
+    }
     const priceNum = parseFloat(formUnitPrice) || 2.5;
+    const composedUnitMeasure = `${formQuantity.trim()} ${formUnit}`;
+
+    const matchedCategory = categoryOptions.find((c) => c.name === formCategory);
+    const resolvedCategoryId = matchedCategory?.id || '';
 
     const newProd: GroceryProduct = {
       id: `prod-${Date.now()}`,
       name: formName.trim(),
+      brandName: formBrandName.trim(),
       sku: formSku.trim() || `GZ-PRD-${Math.floor(1000 + Math.random() * 9000)}`,
       barcode: formBarcode.trim() || `80012345${Math.floor(1000 + Math.random() * 9000)}`,
       category: formCategory,
-      categoryId: 'aisle-gen',
+      categoryId: resolvedCategoryId,
       description: formDescription.trim(),
       unitPrice: priceNum,
-      unitMeasure: formUnitMeasure.trim() || '1 Unit',
+      unitMeasure: composedUnitMeasure,
       stockCount: Number(formStockCount) || 0,
       isAvailable: formIsAvailable,
       isPopular: formIsPopular,
       isOrganic: formIsOrganic,
       isVegan: formIsVegan,
       isGlutenFree: formIsGlutenFree,
+      isVegetarian: formIsVegetarian,
       imageUrl: formImageUrl.trim() || 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=400&q=80',
     };
 
-    setProducts((prev) => [newProd, ...prev]);
     setIsAddOpen(false);
 
     try {
       await foodGrocerySupplierService.createItem({
         name: newProd.name,
+        brandName: newProd.brandName || undefined,
         sku: newProd.sku,
-        categoryId: newProd.categoryId,
+        categoryId: newProd.categoryId || undefined,
         category: newProd.category,
         description: newProd.description,
         basePrice: newProd.unitPrice,
-        prepTime: '5-10 min',
+        unitMeasure: newProd.unitMeasure,
+        stockCount: newProd.stockCount,
         images: [newProd.imageUrl],
+        imageUrl: newProd.imageUrl,
         isAvailable: newProd.isAvailable,
         isActive: true,
         isPopular: newProd.isPopular,
+        isOrganic: newProd.isOrganic,
         isVegan: newProd.isVegan,
         isGlutenFree: newProd.isGlutenFree,
+        isVegetarian: newProd.isVegetarian,
       });
-    } catch {
-      // optimistic
+      await loadData();
+      toast.success('Grocery Product Added', {
+        description: `"${newProd.name}" is now listed at €${newProd.unitPrice.toFixed(2)}.`,
+      });
+    } catch (err: any) {
+      toast.error('Failed to add grocery product', {
+        description: err?.response?.data?.message || 'Please create an aisle category first or try again.',
+      });
     }
-
-    toast.success('Grocery Product Added', {
-      description: `"${newProd.name}" is now listed at €${newProd.unitPrice.toFixed(2)}.`,
-    });
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -341,62 +411,85 @@ function GroceryProductsContent() {
       toast.error('Product name is required');
       return;
     }
+    if (!formQuantity.trim() || Number(formQuantity) <= 0) {
+      toast.error('Please enter a valid quantity');
+      return;
+    }
+    if (!formUnit) {
+      toast.error('Please select a unit');
+      return;
+    }
 
     const priceNum = parseFloat(formUnitPrice) || 2.5;
+    const composedUnitMeasure = `${formQuantity.trim()} ${formUnit}`;
     const updated: GroceryProduct = {
       ...selectedProduct,
       name: formName.trim(),
+      brandName: formBrandName.trim(),
       sku: formSku.trim() || selectedProduct.sku,
       barcode: formBarcode.trim() || selectedProduct.barcode,
       category: formCategory,
       description: formDescription.trim(),
       unitPrice: priceNum,
-      unitMeasure: formUnitMeasure.trim() || selectedProduct.unitMeasure,
+      unitMeasure: composedUnitMeasure,
       stockCount: Number(formStockCount) || 0,
       isAvailable: formIsAvailable,
       isPopular: formIsPopular,
       isOrganic: formIsOrganic,
       isVegan: formIsVegan,
       isGlutenFree: formIsGlutenFree,
+      isVegetarian: formIsVegetarian,
       imageUrl: formImageUrl.trim() || selectedProduct.imageUrl,
     };
 
-    setProducts((prev) => prev.map((p) => (p.id === selectedProduct.id ? updated : p)));
+    const matchedCategory = categoryOptions.find((c) => c.name === updated.category);
     setIsEditOpen(false);
 
     try {
       await foodGrocerySupplierService.updateItem(selectedProduct.id, {
         name: updated.name,
+        brandName: updated.brandName || undefined,
         sku: updated.sku,
+        categoryId: matchedCategory?.id || undefined,
         category: updated.category,
         description: updated.description,
         basePrice: updated.unitPrice,
+        unitMeasure: updated.unitMeasure,
+        stockCount: updated.stockCount,
+        images: [updated.imageUrl],
+        imageUrl: updated.imageUrl,
         isAvailable: updated.isAvailable,
         isPopular: updated.isPopular,
+        isOrganic: updated.isOrganic,
         isVegan: updated.isVegan,
         isGlutenFree: updated.isGlutenFree,
+        isVegetarian: updated.isVegetarian,
       });
-    } catch {
-      // optimistic
+      await loadData();
+      toast.success('Product Updated', {
+        description: `Saved changes for "${updated.name}".`,
+      });
+    } catch (err: any) {
+      toast.error('Failed to update product', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     }
-
-    toast.success('Product Updated', {
-      description: `Saved changes for "${updated.name}".`,
-    });
   };
 
   const handleConfirmDelete = async () => {
     if (!selectedProduct) return;
-    setProducts((prev) => prev.filter((p) => p.id !== selectedProduct.id));
     setIsDeleteOpen(false);
     try {
       await foodGrocerySupplierService.deleteItem(selectedProduct.id);
-    } catch {
-      // optimistic
+      await loadData();
+      toast.success('Product Removed', {
+        description: `"${selectedProduct.name}" has been removed from your store catalogue.`,
+      });
+    } catch (err: any) {
+      toast.error('Failed to delete product', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     }
-    toast.success('Product Removed', {
-      description: `"${selectedProduct.name}" has been deleted from your store catalogue.`,
-    });
   };
 
   return (
@@ -555,18 +648,6 @@ function GroceryProductsContent() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#121214] via-black/20 to-transparent" />
 
-                <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
-                  <span className="rounded-md bg-black/70 backdrop-blur-md px-2 py-0.5 text-[10px] font-mono font-bold text-white border border-white/10 flex items-center gap-1">
-                    <Barcode className="h-3 w-3 text-[#FCD223]" />
-                    {prod.barcode}
-                  </span>
-                  {prod.isPopular && (
-                    <span className="rounded-md bg-[#FCD223] px-2 py-0.5 text-[10px] font-black text-black flex items-center gap-1 shadow-md">
-                      <Flame className="h-3 w-3" /> Top Seller
-                    </span>
-                  )}
-                </div>
-
                 <div className="absolute top-2.5 right-2.5">
                   <Badge
                     className={cn(
@@ -586,12 +667,9 @@ function GroceryProductsContent() {
                       €{prod.unitPrice.toFixed(2)}
                     </span>
                     <span className="text-[11px] text-[#A1A1AA] ml-1.5 font-medium">
-                      /{prod.unitMeasure}
+                      / {prod.unitMeasure}
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono text-white/80 bg-black/60 px-1.5 py-0.5 rounded">
-                    {prod.stockCount} left
-                  </span>
                 </div>
               </div>
 
@@ -604,32 +682,43 @@ function GroceryProductsContent() {
                   <h3 className="text-sm font-bold text-white line-clamp-1 mt-0.5 group-hover:text-emerald-400 transition-colors">
                     {prod.name}
                   </h3>
-                  <p className="text-xs text-[#A1A1AA] line-clamp-2 mt-1 leading-relaxed">
-                    {prod.description}
-                  </p>
+                  {prod.brandName && (
+                    <p className="text-[11px] font-medium text-zinc-400 line-clamp-1 mt-0.5">
+                      {prod.brandName}
+                    </p>
+                  )}
+                  {prod.description && (
+                    <p className="text-xs text-[#A1A1AA] line-clamp-2 mt-1 leading-relaxed">
+                      {prod.description}
+                    </p>
+                  )}
                 </div>
 
-                {/* Dietary badges */}
-                <div className="flex flex-wrap gap-1 pt-1">
-                  {prod.isOrganic && (
-                    <span className="rounded bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
-                      Organic
-                    </span>
-                  )}
-                  {prod.isVegan && (
-                    <span className="rounded bg-green-500/10 border border-green-500/20 px-1.5 py-0.5 text-[10px] font-bold text-green-400">
-                      Vegan
-                    </span>
-                  )}
-                  {prod.isGlutenFree && (
-                    <span className="rounded bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
-                      Gluten-Free
-                    </span>
-                  )}
-                  <span className="rounded bg-white/5 border border-white/10 px-1.5 py-0.5 text-[10px] font-mono text-[#A1A1AA]">
-                    {prod.barcode}
-                  </span>
-                </div>
+                {/* Product tags */}
+                {(prod.isOrganic || prod.isVegan || prod.isGlutenFree || prod.isVegetarian) && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {prod.isOrganic && (
+                      <span className="rounded bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                        Organic Certified
+                      </span>
+                    )}
+                    {prod.isVegan && (
+                      <span className="rounded bg-green-500/10 border border-green-500/20 px-1.5 py-0.5 text-[10px] font-bold text-green-400">
+                        Vegan Friendly
+                      </span>
+                    )}
+                    {prod.isGlutenFree && (
+                      <span className="rounded bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
+                        Gluten-Free
+                      </span>
+                    )}
+                    {prod.isVegetarian && (
+                      <span className="rounded bg-lime-500/10 border border-lime-500/20 px-1.5 py-0.5 text-[10px] font-bold text-lime-400">
+                        Vegetarian
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Card Footer Actions */}
@@ -681,11 +770,10 @@ function GroceryProductsContent() {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-white/10 bg-white/[0.02] text-[#A1A1AA] uppercase tracking-wider font-semibold">
-                <th className="py-3.5 pl-4">Product Name & Barcode</th>
-                <th className="py-3.5">Aisle / Category</th>
+                <th className="py-3.5 pl-4">Product Name</th>
+                <th className="py-3.5">Product Category</th>
                 <th className="py-3.5">Retail Price</th>
-                <th className="py-3.5">Unit Pack</th>
-                <th className="py-3.5 text-center">Stock</th>
+                <th className="py-3.5">Quantity &amp; Unit</th>
                 <th className="py-3.5">Status</th>
                 <th className="py-3.5 text-right pr-4">Actions</th>
               </tr>
@@ -702,17 +790,17 @@ function GroceryProductsContent() {
                       />
                       <div>
                         <p className="font-bold text-white text-sm">{prod.name}</p>
-                        <p className="text-[11px] text-[#A1A1AA] font-mono flex items-center gap-1 mt-0.5">
-                          <Barcode className="h-3 w-3 text-[#FCD223]" />
-                          {prod.barcode}
-                        </p>
+                        {prod.brandName && (
+                          <p className="text-[11px] text-[#A1A1AA] mt-0.5">
+                            {prod.brandName}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </td>
                   <td className="py-3 text-[#A1A1AA]">{prod.category}</td>
                   <td className="py-3 font-bold text-emerald-400 text-sm">€{prod.unitPrice.toFixed(2)}</td>
                   <td className="py-3 text-white font-medium">{prod.unitMeasure}</td>
-                  <td className="py-3 text-center font-bold text-white">{prod.stockCount}</td>
                   <td className="py-3">
                     <button
                       onClick={() => handleToggleStock(prod)}
@@ -776,7 +864,26 @@ function GroceryProductsContent() {
 
           <form onSubmit={handleSaveAdd} className="space-y-4 py-2">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="md:col-span-2">
+              <div>
+                <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
+                  Product Category <span className="text-red-400">*</span>
+                </label>
+                <select
+                  value={formCategory}
+                  onChange={(e) => setFormCategory(e.target.value)}
+                  required
+                  className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs font-semibold focus:border-[#FCD223] focus:outline-none"
+                >
+                  <option value="">Select Product Category</option>
+                  {categories.filter((c) => c !== 'All Categories').map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
                 <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
                   Product Name <span className="text-red-400">*</span>
                 </label>
@@ -792,45 +899,50 @@ function GroceryProductsContent() {
 
               <div>
                 <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                  Barcode / EAN-13
+                  Brand Name
                 </label>
                 <Input
-                  value={formBarcode}
-                  onChange={(e) => setFormBarcode(e.target.value)}
-                  maxLength={20}
-                  placeholder="Enter Barcode / EAN-13"
-                  className="bg-[#18181B] border-white/10 text-white font-mono text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
+                  value={formBrandName}
+                  onChange={(e) => setFormBrandName(capitalizeFirst(e.target.value))}
+                  maxLength={50}
+                  placeholder="Enter Brand Name"
+                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                 />
               </div>
 
               <div>
                 <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                  Aisle / Category <span className="text-red-400">*</span>
+                  Quantity <span className="text-red-400">*</span>
+                </label>
+                <Input
+                  type="number"
+                  step="any"
+                  min="0.01"
+                  placeholder="Enter Quantity"
+                  value={formQuantity}
+                  onChange={(e) => setFormQuantity(e.target.value)}
+                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
+                  Unit <span className="text-red-400">*</span>
                 </label>
                 <select
-                  value={formCategory}
-                  onChange={(e) => setFormCategory(e.target.value)}
+                  value={formUnit}
+                  onChange={(e) => setFormUnit(e.target.value)}
+                  required
                   className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs font-semibold focus:border-[#FCD223] focus:outline-none"
                 >
-                  {categories.filter((c) => c !== 'All Aisles').map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  <option value="">Select Unit</option>
+                  {GROCERY_UNIT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                  Pack / Unit Specification
-                </label>
-                <Input
-                  value={formUnitMeasure}
-                  onChange={(e) => setFormUnitMeasure(capitalizeFirst(e.target.value))}
-                  maxLength={30}
-                  placeholder="Enter Unit / Pack Size"
-                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
-                />
               </div>
 
               <div>
@@ -844,28 +956,13 @@ function GroceryProductsContent() {
                     step="0.05"
                     min="0.10"
                     max="500"
-                    placeholder="0.00"
+                    placeholder="Enter Price"
                     value={formUnitPrice}
                     onChange={(e) => setFormUnitPrice(e.target.value)}
                     className="pl-8 bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                     required
                   />
                 </div>
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                  Current Shelf Stock Units
-                </label>
-                <Input
-                  type="number"
-                  min="0"
-                  max="9999"
-                  placeholder="Enter Stock Units"
-                  value={formStockCount}
-                  onChange={(e) => setFormStockCount(parseInt(e.target.value) || 0)}
-                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
-                />
               </div>
 
               <div className="md:col-span-2">
@@ -950,27 +1047,9 @@ function GroceryProductsContent() {
             {/* Checkbox dietary tags */}
             <div className="pt-2 border-t border-white/5">
               <label className="text-xs font-semibold text-[#A1A1AA] block mb-2">
-                Product Badges & Dietary Tags
+                Product Tags
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <label className="flex items-center gap-2 cursor-pointer text-white">
-                  <input
-                    type="checkbox"
-                    checked={formIsAvailable}
-                    onChange={(e) => setFormIsAvailable(e.target.checked)}
-                    className="rounded accent-[#FCD223]"
-                  />
-                  <span>Available Now</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer text-white">
-                  <input
-                    type="checkbox"
-                    checked={formIsPopular}
-                    onChange={(e) => setFormIsPopular(e.target.checked)}
-                    className="rounded accent-[#FCD223]"
-                  />
-                  <span>Top Seller</span>
-                </label>
                 <label className="flex items-center gap-2 cursor-pointer text-white">
                   <input
                     type="checkbox"
@@ -998,6 +1077,15 @@ function GroceryProductsContent() {
                   />
                   <span>Gluten-Free</span>
                 </label>
+                <label className="flex items-center gap-2 cursor-pointer text-white">
+                  <input
+                    type="checkbox"
+                    checked={formIsVegetarian}
+                    onChange={(e) => setFormIsVegetarian(e.target.checked)}
+                    className="rounded accent-[#FCD223]"
+                  />
+                  <span>Vegetarian</span>
+                </label>
               </div>
             </div>
 
@@ -1014,7 +1102,7 @@ function GroceryProductsContent() {
                 type="submit"
                 className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90"
               >
-                Add Product to Aisle
+                Add Product to Category
               </Button>
             </DialogFooter>
           </form>
@@ -1038,7 +1126,26 @@ function GroceryProductsContent() {
 
           <form onSubmit={handleSaveEdit} className="space-y-4 py-2">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="md:col-span-2">
+              <div>
+                <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
+                  Product Category <span className="text-red-400">*</span>
+                </label>
+                <select
+                  value={formCategory}
+                  onChange={(e) => setFormCategory(e.target.value)}
+                  required
+                  className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs font-semibold focus:border-[#FCD223] focus:outline-none"
+                >
+                  <option value="">Select Product Category</option>
+                  {categories.filter((c) => c !== 'All Categories').map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
                 <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
                   Product Name <span className="text-red-400">*</span>
                 </label>
@@ -1054,45 +1161,50 @@ function GroceryProductsContent() {
 
               <div>
                 <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                  Barcode / EAN-13
+                  Brand Name
                 </label>
                 <Input
-                  value={formBarcode}
-                  onChange={(e) => setFormBarcode(e.target.value)}
-                  maxLength={20}
-                  placeholder="Enter Barcode / EAN-13"
-                  className="bg-[#18181B] border-white/10 text-white font-mono text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
+                  value={formBrandName}
+                  onChange={(e) => setFormBrandName(capitalizeFirst(e.target.value))}
+                  maxLength={50}
+                  placeholder="Enter Brand Name"
+                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                 />
               </div>
 
               <div>
                 <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                  Aisle / Category <span className="text-red-400">*</span>
+                  Quantity <span className="text-red-400">*</span>
+                </label>
+                <Input
+                  type="number"
+                  step="any"
+                  min="0.01"
+                  placeholder="e.g. 500"
+                  value={formQuantity}
+                  onChange={(e) => setFormQuantity(e.target.value)}
+                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
+                  Unit <span className="text-red-400">*</span>
                 </label>
                 <select
-                  value={formCategory}
-                  onChange={(e) => setFormCategory(e.target.value)}
+                  value={formUnit}
+                  onChange={(e) => setFormUnit(e.target.value)}
+                  required
                   className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs font-semibold focus:border-[#FCD223] focus:outline-none"
                 >
-                  {categories.filter((c) => c !== 'All Aisles').map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  <option value="">Select Unit</option>
+                  {GROCERY_UNIT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                  Pack / Unit Specification
-                </label>
-                <Input
-                  value={formUnitMeasure}
-                  onChange={(e) => setFormUnitMeasure(capitalizeFirst(e.target.value))}
-                  maxLength={30}
-                  placeholder="Enter Unit / Pack Size"
-                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
-                />
               </div>
 
               <div>
@@ -1106,28 +1218,13 @@ function GroceryProductsContent() {
                     step="0.05"
                     min="0.10"
                     max="500"
-                    placeholder="0.00"
+                    placeholder="e.g. 2.50"
                     value={formUnitPrice}
                     onChange={(e) => setFormUnitPrice(e.target.value)}
                     className="pl-8 bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                     required
                   />
                 </div>
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                  Current Shelf Stock Units
-                </label>
-                <Input
-                  type="number"
-                  min="0"
-                  max="9999"
-                  placeholder="Enter Stock Units"
-                  value={formStockCount}
-                  onChange={(e) => setFormStockCount(parseInt(e.target.value) || 0)}
-                  className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
-                />
               </div>
 
               <div className="md:col-span-2">
@@ -1212,27 +1309,9 @@ function GroceryProductsContent() {
             {/* Checkbox dietary tags */}
             <div className="pt-2 border-t border-white/5">
               <label className="text-xs font-semibold text-[#A1A1AA] block mb-2">
-                Product Badges & Dietary Tags
+                Product Tags
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <label className="flex items-center gap-2 cursor-pointer text-white">
-                  <input
-                    type="checkbox"
-                    checked={formIsAvailable}
-                    onChange={(e) => setFormIsAvailable(e.target.checked)}
-                    className="rounded accent-[#FCD223]"
-                  />
-                  <span>Available Now</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer text-white">
-                  <input
-                    type="checkbox"
-                    checked={formIsPopular}
-                    onChange={(e) => setFormIsPopular(e.target.checked)}
-                    className="rounded accent-[#FCD223]"
-                  />
-                  <span>Top Seller</span>
-                </label>
                 <label className="flex items-center gap-2 cursor-pointer text-white">
                   <input
                     type="checkbox"
@@ -1259,6 +1338,15 @@ function GroceryProductsContent() {
                     className="rounded accent-[#FCD223]"
                   />
                   <span>Gluten-Free</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-white">
+                  <input
+                    type="checkbox"
+                    checked={formIsVegetarian}
+                    onChange={(e) => setFormIsVegetarian(e.target.checked)}
+                    className="rounded accent-[#FCD223]"
+                  />
+                  <span>Vegetarian</span>
                 </label>
               </div>
             </div>

@@ -74,7 +74,7 @@ export default function GroceryCategoriesPage() {
   const [formSlug, setFormSlug] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formImageUrl, setFormImageUrl] = useState('');
-  const [formDisplayOrder, setFormDisplayOrder] = useState(1);
+  const [formDisplayOrder, setFormDisplayOrder] = useState('');
   const [formStatus, setFormStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
 
   // File upload refs & helpers
@@ -165,8 +165,8 @@ export default function GroceryCategoriesPage() {
     setFormSlug('');
     setFormDescription('');
     setFormImageUrl('');
-    setFormDisplayOrder(categories.length + 1);
-    setFormStatus('ACTIVE');
+    setFormDisplayOrder('');
+    setFormStatus('' as any);
     setIsAddOpen(true);
   };
 
@@ -176,7 +176,7 @@ export default function GroceryCategoriesPage() {
     setFormSlug(cat.slug);
     setFormDescription(cat.description);
     setFormImageUrl(cat.imageUrl);
-    setFormDisplayOrder(cat.displayOrder);
+    setFormDisplayOrder(String(cat.displayOrder));
     setFormStatus(cat.status);
     setIsEditOpen(true);
   };
@@ -193,18 +193,27 @@ export default function GroceryCategoriesPage() {
     );
     try {
       await foodGrocerySupplierService.updateCategory(cat.id, { isActive: newStatus === 'ACTIVE' });
-    } catch {
-      // optimistic fallback
+      toast.success(`Category "${cat.name}" is now ${newStatus.toLowerCase()}`, {
+        description: newStatus === 'ACTIVE' ? 'Shoppers can browse items in this category.' : 'Category hidden from mobile store catalogue.',
+      });
+    } catch (err: any) {
+      setCategories((prev) =>
+        prev.map((item) => (item.id === cat.id ? { ...item, status: cat.status } : item))
+      );
+      toast.error('Failed to update category status', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     }
-    toast.success(`Aisle "${cat.name}" is now ${newStatus.toLowerCase()}`, {
-      description: newStatus === 'ACTIVE' ? 'Shoppers can browse items in this aisle.' : 'Aisle hidden from mobile store catalogue.',
-    });
   };
 
   const handleSaveAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim()) {
-      toast.error('Aisle category name is required');
+      toast.error('Category name is required');
+      return;
+    }
+    if (!formStatus) {
+      toast.error('Please select Status');
       return;
     }
     const autoSlug = formSlug.trim() || formName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -219,21 +228,28 @@ export default function GroceryCategoriesPage() {
       status: formStatus,
     };
 
-    setCategories((prev) => [...prev, newCat]);
     setIsAddOpen(false);
     try {
-      await foodGrocerySupplierService.createCategory({
+      const created = await foodGrocerySupplierService.createCategory({
         name: newCat.name,
         description: newCat.description,
         imageUrl: newCat.imageUrl,
         displayOrder: newCat.displayOrder,
+        isActive: newCat.status === 'ACTIVE',
+      } as any);
+      if (created?.id) {
+        setCategories((prev) => [...prev, { ...newCat, id: created.id, slug: created.slug || newCat.slug }]);
+      } else {
+        await loadData();
+      }
+      toast.success('Grocery Aisle Category Added', {
+        description: `"${newCat.name}" is now available in your supermarket catalogue.`,
       });
-    } catch {
-      // keep optimistic
+    } catch (err: any) {
+      toast.error('Failed to create aisle category', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     }
-    toast.success('Grocery Aisle Category Added', {
-      description: `"${newCat.name}" is now available in your supermarket catalogue.`,
-    });
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -254,9 +270,6 @@ export default function GroceryCategoriesPage() {
       status: formStatus,
     };
 
-    setCategories((prev) =>
-      prev.map((c) => (c.id === selectedCategory.id ? updated : c))
-    );
     setIsEditOpen(false);
     try {
       await foodGrocerySupplierService.updateCategory(selectedCategory.id, {
@@ -266,26 +279,31 @@ export default function GroceryCategoriesPage() {
         displayOrder: updated.displayOrder,
         isActive: updated.status === 'ACTIVE',
       });
-    } catch {
-      // keep optimistic
+      await loadData();
+      toast.success('Category Updated', {
+        description: `Changes saved for "${updated.name}".`,
+      });
+    } catch (err: any) {
+      toast.error('Failed to update category', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     }
-    toast.success('Aisle Category Updated', {
-      description: `Changes saved for "${updated.name}".`,
-    });
   };
 
   const handleConfirmDelete = async () => {
     if (!selectedCategory) return;
-    setCategories((prev) => prev.filter((c) => c.id !== selectedCategory.id));
     setIsDeleteOpen(false);
     try {
       await foodGrocerySupplierService.deleteCategory(selectedCategory.id);
-    } catch {
-      // keep optimistic
+      setCategories((prev) => prev.filter((c) => c.id !== selectedCategory.id));
+      toast.success('Category Removed', {
+        description: `"${selectedCategory.name}" has been deleted.`,
+      });
+    } catch (err: any) {
+      toast.error('Cannot delete category', {
+        description: err?.response?.data?.message || 'Please remove or reassign products in this category first.',
+      });
     }
-    toast.success('Aisle Category Removed', {
-      description: `"${selectedCategory.name}" has been deleted.`,
-    });
   };
 
   return (
@@ -298,14 +316,14 @@ export default function GroceryCategoriesPage() {
           <div className="flex items-center gap-2 text-xs font-semibold text-[#A1A1AA] uppercase tracking-wider mb-1">
             <span>Home</span>
             <span>&gt;</span>
-            <span className="text-[#FCD223]">Aisles & Categories</span>
+            <span className="text-[#FCD223]">Product Categories</span>
           </div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-black text-white md:text-3xl tracking-tight">
-              Aisles & Product Categories
+              Product Categories
             </h1>
             <Badge className="bg-emerald-500/15 border-emerald-500/30 text-emerald-400 text-xs font-semibold px-2 py-0.5">
-              {categories.filter((c) => c.status === 'ACTIVE').length} Active Aisles
+              {categories.filter((c) => c.status === 'ACTIVE').length} Active Categories
             </Badge>
           </div>
           <p className="text-sm text-[#A1A1AA] mt-0.5">
@@ -320,7 +338,7 @@ export default function GroceryCategoriesPage() {
             className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 shadow-[0_0_20px_rgba(252,210,35,0.2)]"
           >
             <Plus className="h-4 w-4 mr-1.5" />
-            Add Aisle Category
+            Add Category
           </Button>
         </div>
       </div>
@@ -335,7 +353,7 @@ export default function GroceryCategoriesPage() {
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search aisles, departments, or descriptions..."
+            placeholder="Search categories, departments, or descriptions..."
             maxLength={60}
             className="pl-10 bg-[#121214] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
           />
@@ -389,7 +407,7 @@ export default function GroceryCategoriesPage() {
       {filteredCategories.length === 0 ? (
         <div className="rounded-2xl border border-white/10 bg-[#121214] p-12 text-center text-[#71717A]">
           <ShoppingBag className="mx-auto h-12 w-12 text-[#27272A] mb-3" />
-          <p className="text-base font-bold text-white">No aisle categories found</p>
+          <p className="text-base font-bold text-white">No product categories found</p>
           <p className="text-xs text-[#A1A1AA] mt-1 max-w-sm mx-auto">
             Try adjusting your search query or add your first supermarket department.
           </p>
@@ -431,23 +449,20 @@ export default function GroceryCategoriesPage() {
                 </div>
                 <div className="absolute top-2.5 left-2.5">
                   <span className="rounded-md bg-black/60 backdrop-blur-md px-2 py-0.5 text-[11px] font-mono font-bold text-white border border-white/10">
-                    Aisle #{cat.displayOrder}
+                    Category #{cat.displayOrder}
                   </span>
                 </div>
                 <div className="absolute bottom-2.5 left-3 right-3">
                   <h3 className="text-base font-bold text-white truncate drop-shadow-md">
                     {cat.name}
                   </h3>
-                  <p className="text-[11px] text-white/80 font-mono">
-                    /{cat.slug}
-                  </p>
                 </div>
               </div>
 
               {/* Body */}
               <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
                 <p className="text-xs text-[#A1A1AA] line-clamp-2 leading-relaxed">
-                  {cat.description || 'No description provided for this supermarket aisle.'}
+                  {cat.description || 'No description provided for this category.'}
                 </p>
 
                 <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs text-[#A1A1AA]">
@@ -504,8 +519,7 @@ export default function GroceryCategoriesPage() {
             <thead>
               <tr className="border-b border-white/10 bg-white/[0.02] text-[#A1A1AA] uppercase tracking-wider font-semibold">
                 <th className="py-3.5 pl-4">Order</th>
-                <th className="py-3.5">Aisle / Department</th>
-                <th className="py-3.5">Slug</th>
+                <th className="py-3.5">Product Category</th>
                 <th className="py-3.5">Products</th>
                 <th className="py-3.5">Status</th>
                 <th className="py-3.5 text-right pr-4">Actions</th>
@@ -528,7 +542,6 @@ export default function GroceryCategoriesPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="py-3 font-mono text-[#A1A1AA]">/{cat.slug}</td>
                   <td className="py-3 font-bold text-white">{cat.itemCount} items</td>
                   <td className="py-3">
                     <button
@@ -574,17 +587,17 @@ export default function GroceryCategoriesPage() {
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-white flex items-center gap-2">
               <FolderPlus className="h-5 w-5 text-[#FCD223]" />
-              Add Supermarket Aisle Category
+              Add Product Category
             </DialogTitle>
             <DialogDescription className="text-xs text-[#A1A1AA]">
-              Define a new product aisle or department for customer navigation.
+              Define a new product category or department for customer navigation.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSaveAdd} className="space-y-4 py-2">
             <div>
               <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                Aisle Name <span className="text-red-400">*</span>
+                Category Name <span className="text-red-400">*</span>
               </label>
               <Input
                 value={formName}
@@ -596,22 +609,9 @@ export default function GroceryCategoriesPage() {
                   }
                 }}
                 maxLength={50}
-                placeholder="Enter Aisle Category Name"
+                placeholder="Enter Category Name"
                 className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223]"
                 required
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                URL Slug
-              </label>
-              <Input
-                value={formSlug}
-                onChange={(e) => setFormSlug(e.target.value)}
-                maxLength={50}
-                placeholder="Enter URL Slug"
-                className="bg-[#18181B] border-white/10 text-white font-mono text-xs rounded-xl focus:border-[#FCD223]"
               />
             </div>
 
@@ -626,7 +626,7 @@ export default function GroceryCategoriesPage() {
                   max={99}
                   placeholder="Enter Display Order"
                   value={formDisplayOrder}
-                  onChange={(e) => setFormDisplayOrder(parseInt(e.target.value) || 1)}
+                  onChange={(e) => setFormDisplayOrder(e.target.value)}
                   className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
                 />
               </div>
@@ -638,8 +638,10 @@ export default function GroceryCategoriesPage() {
                 <select
                   value={formStatus}
                   onChange={(e) => setFormStatus(e.target.value as any)}
+                  required
                   className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-sm focus:border-[#FCD223] focus:outline-none"
                 >
+                  <option value="">Select Status</option>
                   <option value="ACTIVE">Active (Live)</option>
                   <option value="INACTIVE">Inactive (Hidden)</option>
                 </select>
@@ -701,7 +703,7 @@ export default function GroceryCategoriesPage() {
                     <Upload className="h-5 w-5" />
                   </div>
                   <p className="mt-2 text-xs font-bold text-white group-hover:text-[#FCD223] transition-colors">
-                    Click to upload aisle cover image
+                    Click to upload category cover image
                   </p>
                   <p className="mt-0.5 text-[11px] text-zinc-500">
                     PNG, JPG or WEBP (rec. 800×450px banner, max 5MB)
@@ -719,7 +721,7 @@ export default function GroceryCategoriesPage() {
                 onChange={(e) => setFormDescription(e.target.value)}
                 maxLength={200}
                 rows={2}
-                placeholder="Enter Aisle Description & Department Summary..."
+                placeholder="Enter Category Description & Department Summary..."
                 className="w-full p-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs placeholder:text-xs focus:border-[#FCD223] focus:outline-none resize-none"
               />
               <span className="text-[10px] text-[#71717A] float-right">{formDescription.length}/200 chars</span>
@@ -738,7 +740,7 @@ export default function GroceryCategoriesPage() {
                 type="submit"
                 className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90"
               >
-                Save Aisle Category
+                Save Category
               </Button>
             </DialogFooter>
           </form>
@@ -746,45 +748,32 @@ export default function GroceryCategoriesPage() {
       </Dialog>
 
       {/* ──────────────────────────────────────────────────────────────────────────
-          MODAL: EDIT AISLE CATEGORY
+          MODAL: EDIT MENU CATEGORY
           ────────────────────────────────────────────────────────────────────────── */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogContent className="max-w-md rounded-2xl border border-white/10 bg-[#121214] text-white p-6 shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-white flex items-center gap-2">
               <Edit2 className="h-5 w-5 text-[#FCD223]" />
-              Edit Aisle Category
+              Edit Category
             </DialogTitle>
             <DialogDescription className="text-xs text-[#A1A1AA]">
-              Update aisle parameters and shelf ordering.
+              Update category parameters and display ordering.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSaveEdit} className="space-y-4 py-2">
             <div>
               <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                Aisle Name <span className="text-red-400">*</span>
+                Category Name <span className="text-red-400">*</span>
               </label>
               <Input
                 value={formName}
                 onChange={(e) => setFormName(capitalizeFirst(e.target.value))}
                 maxLength={50}
-                placeholder="Enter Aisle Category Name"
+                placeholder="Enter Category Name"
                 className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223]"
                 required
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-[#A1A1AA] block mb-1.5">
-                URL Slug
-              </label>
-              <Input
-                value={formSlug}
-                onChange={(e) => setFormSlug(e.target.value)}
-                maxLength={50}
-                placeholder="Enter URL Slug"
-                className="bg-[#18181B] border-white/10 text-white font-mono text-xs rounded-xl focus:border-[#FCD223]"
               />
             </div>
 
@@ -799,7 +788,7 @@ export default function GroceryCategoriesPage() {
                   max={99}
                   placeholder="Enter Display Order"
                   value={formDisplayOrder}
-                  onChange={(e) => setFormDisplayOrder(parseInt(e.target.value) || 1)}
+                  onChange={(e) => setFormDisplayOrder(e.target.value)}
                   className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
                 />
               </div>
@@ -811,8 +800,10 @@ export default function GroceryCategoriesPage() {
                 <select
                   value={formStatus}
                   onChange={(e) => setFormStatus(e.target.value as any)}
+                  required
                   className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-sm focus:border-[#FCD223] focus:outline-none"
                 >
+                  <option value="">Select Status</option>
                   <option value="ACTIVE">Active (Live)</option>
                   <option value="INACTIVE">Inactive (Hidden)</option>
                 </select>
@@ -874,7 +865,7 @@ export default function GroceryCategoriesPage() {
                     <Upload className="h-5 w-5" />
                   </div>
                   <p className="mt-2 text-xs font-bold text-white group-hover:text-[#FCD223] transition-colors">
-                    Click to upload aisle cover image
+                    Click to upload category cover image
                   </p>
                   <p className="mt-0.5 text-[11px] text-zinc-500">
                     PNG, JPG or WEBP (rec. 800×450px banner, max 5MB)
@@ -892,7 +883,7 @@ export default function GroceryCategoriesPage() {
                 onChange={(e) => setFormDescription(e.target.value)}
                 maxLength={200}
                 rows={2}
-                placeholder="Enter Aisle Description & Department Summary..."
+                placeholder="Enter Category Description & Department Summary..."
                 className="w-full p-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs placeholder:text-xs focus:border-[#FCD223] focus:outline-none resize-none"
               />
               <span className="text-[10px] text-[#71717A] float-right">{formDescription.length}/200 chars</span>
@@ -926,13 +917,13 @@ export default function GroceryCategoriesPage() {
           <DialogHeader>
             <DialogTitle className="text-lg font-black text-white flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-red-400" />
-              Delete Aisle Category
+              Delete Category
             </DialogTitle>
             <DialogDescription className="text-xs text-[#A1A1AA]">
               Are you sure you want to remove &quot;{selectedCategory?.name}&quot;?
               {selectedCategory && selectedCategory.itemCount > 0 && (
                 <span className="block mt-1 text-amber-400">
-                  Warning: {selectedCategory.itemCount} products currently belong to this aisle.
+                  Warning: {selectedCategory.itemCount} products currently belong to this category.
                 </span>
               )}
             </DialogDescription>
@@ -952,7 +943,7 @@ export default function GroceryCategoriesPage() {
               onClick={handleConfirmDelete}
               className="rounded-xl bg-red-500 font-bold text-white hover:bg-red-600"
             >
-              Delete Aisle
+              Delete Category
             </Button>
           </DialogFooter>
         </DialogContent>

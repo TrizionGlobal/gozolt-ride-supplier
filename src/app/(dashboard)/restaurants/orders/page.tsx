@@ -51,6 +51,31 @@ type OrderStatusTab =
   | 'COMPLETED'
   | 'CANCELLED';
 
+function getModifiersList(modifiers: any): string[] {
+  if (!modifiers) return [];
+  let list = modifiers;
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      return [list];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+
+  return list
+    .map((m: any) => {
+      if (typeof m === 'string') return m;
+      if (!m || typeof m !== 'object') return String(m);
+      const rawName = m.name || m.title || m.label || m.optionName || 'Add-on';
+      const qty = m.quantity || m.count || 1;
+      const cleanName = rawName.replace(/\s*\(\+?€[0-9.]+\)/g, '').trim();
+      const hasQty = /\(\d+\s*[x×X]\)/.test(cleanName);
+      return (!hasQty && qty > 1) ? `${cleanName} (${qty}×)` : cleanName;
+    })
+    .filter(Boolean);
+}
+
 export default function RestaurantOrdersPage() {
   const [orders, setOrders] = useState<SupplierOrder[]>([]);
   const [activeTab, setActiveTab] = useState<OrderStatusTab>('ALL');
@@ -356,17 +381,37 @@ export default function RestaurantOrdersPage() {
                   </div>
 
                   {/* Items summary */}
-                  <div className="mt-3 space-y-1 rounded-xl bg-black/40 p-2.5">
-                    {order.items.slice(0, 3).map((it) => (
-                      <div key={it.id} className="flex justify-between text-xs text-zinc-300">
-                        <span className="truncate pr-2">
-                          <strong className="text-white">{it.quantity}x</strong> {it.name}
-                        </span>
-                        <span className="shrink-0 text-zinc-400">€{it.lineTotal.toFixed(2)}</span>
-                      </div>
-                    ))}
+                  <div className="mt-3 space-y-2 rounded-xl bg-black/40 p-2.5">
+                    {order.items.slice(0, 3).map((it) => {
+                      const modifiersList = getModifiersList(it.modifiers);
+                      return (
+                        <div key={it.id} className="text-xs">
+                          <div className="flex justify-between text-zinc-300">
+                            <span className="truncate pr-2 font-medium">
+                              <strong className="text-white">{it.quantity}x</strong> {it.name}
+                            </span>
+                            <span className="shrink-0 text-zinc-400">€{it.lineTotal.toFixed(2)}</span>
+                          </div>
+                          {modifiersList.length > 0 && (
+                            <div className="mt-1 pl-4 space-y-0.5">
+                              {modifiersList.map((modName, mIdx) => (
+                                <p key={mIdx} className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
+                                  <span className="text-amber-400/70 font-bold">•</span>
+                                  <span>{modName}</span>
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                          {it.instructions && (
+                            <p className="mt-0.5 pl-4 text-[11px] text-zinc-400 italic">
+                              "{it.instructions}"
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
                     {order.items.length > 3 && (
-                      <p className="text-[10px] text-zinc-500 text-center pt-1">
+                      <p className="text-[10px] text-zinc-500 text-center pt-1 border-t border-white/5">
                         +{order.items.length - 3} more items
                       </p>
                     )}
@@ -468,19 +513,32 @@ export default function RestaurantOrdersPage() {
               <div className="rounded-xl border border-white/5 bg-[#0A0A0A] p-3 space-y-2">
                 <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Dishes &amp; Items</p>
                 <div className="divide-y divide-white/5">
-                  {selectedOrder.items.map((it) => (
-                    <div key={it.id} className="py-2 flex justify-between items-start text-xs">
-                      <div>
-                        <p className="font-bold text-white">
-                          {it.quantity}x {it.name}
-                        </p>
-                        {it.instructions && (
-                          <p className="text-amber-300 italic mt-0.5">Note: "{it.instructions}"</p>
-                        )}
+                  {selectedOrder.items.map((it) => {
+                    const modifiersList = getModifiersList(it.modifiers);
+                    return (
+                      <div key={it.id} className="py-2.5 flex justify-between items-start text-xs">
+                        <div className="space-y-1">
+                          <p className="font-bold text-white">
+                            {it.quantity}x {it.name}
+                          </p>
+                          {modifiersList.length > 0 && (
+                            <div className="pl-3 space-y-0.5">
+                              {modifiersList.map((modName, mIdx) => (
+                                <p key={mIdx} className="text-[11px] text-amber-300 flex items-center gap-1.5">
+                                  <span className="text-amber-400/70 font-bold">•</span>
+                                  <span>{modName}</span>
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                          {it.instructions && (
+                            <p className="text-amber-300/80 italic mt-0.5 pl-3">Note: "{it.instructions}"</p>
+                          )}
+                        </div>
+                        <span className="font-semibold text-white shrink-0 ml-2">€{it.lineTotal.toFixed(2)}</span>
                       </div>
-                      <span className="font-semibold text-white shrink-0">€{it.lineTotal.toFixed(2)}</span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>

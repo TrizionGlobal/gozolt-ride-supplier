@@ -40,137 +40,54 @@ export default function GroceryAnalyticsPage() {
   const [dateRange, setDateRange] = useState<DateRangeKey>('30d');
   const [revenueView, setRevenueView] = useState<'day' | 'week' | 'month'>('week');
   const [hoveredRevenueIndex, setHoveredRevenueIndex] = useState<number | null>(null);
-  const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
-  const [profileData, setProfileData] = useState<any>(null);
-  const [orders, setOrders] = useState<any[]>([]);
+  const [analyticsData, setAnalyticsData] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     async function loadStats() {
+      setIsLoading(true);
       try {
-        const [p, o] = await Promise.all([
-          foodGrocerySupplierService.getProfile(),
-          foodGrocerySupplierService.getOrders(),
-        ]);
-        setProfileData(p);
-        setOrders(Array.isArray(o) ? o : []);
+        const data = await foodGrocerySupplierService.getAnalytics(dateRange);
+        setAnalyticsData(data);
       } catch (err) {
         console.error('Failed to load analytics:', err);
+      } finally {
+        setIsLoading(false);
       }
     }
     loadStats();
-  }, []);
+  }, [dateRange]);
 
-  // Dynamic Financial Model (15% Platform Commission, No VAT, No Promo Deductions)
-  const financialTotals = useMemo(() => {
-    const gross =
-      profileData?.stats?.totalRevenue ||
-      orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0) ||
-      0;
-    const totalOrd = profileData?.stats?.totalOrders || orders.length || 0;
-    const completedOrd = orders.filter((o) => o.status === 'COMPLETED').length;
-    const cancelledOrd = orders.filter((o) => o.status === 'CANCELLED').length;
-    const commission = Math.round(gross * 0.15 * 100) / 100;
-    const netPayout = Math.round((gross - commission) * 100) / 100;
-    const aov = totalOrd > 0 ? Math.round((gross / totalOrd) * 100) / 100 : 0;
-    const cancelRate =
-      totalOrd > 0 ? `${((cancelledOrd / totalOrd) * 100).toFixed(1)}%` : '0.0%';
+  const financialTotals = analyticsData?.financialTotals ?? {
+    grossSales: 0,
+    platformCommissionRate: 0,
+    platformCommission: 0,
+    netStorePayout: 0,
+    totalOrders: 0,
+    completedOrders: 0,
+    cancelledOrders: 0,
+    fulfillmentRate: '0.0',
+    cancellationRate: '0.0%',
+    averageBasketValue: 0,
+    avgPickingTimeMins: 0,
+  };
 
-    return {
-      grossSales: gross,
-      platformCommissionRate: 0.15,
-      platformCommission: commission,
-      netStorePayout: netPayout,
-      totalOrders: totalOrd,
-      completedOrders: completedOrd,
-      cancelledOrders: cancelledOrd,
-      cancellationRate: cancelRate,
-      averageBasketValue: aov,
-      avgPickingTimeMins: 12.5,
-    };
-  }, [profileData, orders]);
+  const departmentBreakdown: any[] = analyticsData?.departmentBreakdown ?? [];
+  const bestSellingItems: any[] = analyticsData?.bestSellingItems ?? [];
+  const leastSellingItems: any[] = analyticsData?.leastSellingItems ?? [];
 
-  // Dynamic Department Breakdown, Best Sellers and Least Sellers derived from live orders
-  const { departmentBreakdown, bestSellingItems, leastSellingItems } = useMemo(() => {
-    const itemMap = new Map<string, { name: string; aisle: string; unitsSold: number; grossRevenue: number; price: number }>();
-    const deptMap = new Map<string, { revenue: number; orders: number; items: Map<string, number> }>();
+  const revenueChartData: Array<{ label: string; revenue: number; orders: number }> =
+    analyticsData?.revenueChartData ?? [
+      { label: 'Mon', revenue: 0, orders: 0 },
+      { label: 'Tue', revenue: 0, orders: 0 },
+      { label: 'Wed', revenue: 0, orders: 0 },
+      { label: 'Thu', revenue: 0, orders: 0 },
+      { label: 'Fri', revenue: 0, orders: 0 },
+      { label: 'Sat', revenue: 0, orders: 0 },
+      { label: 'Sun', revenue: 0, orders: 0 },
+    ];
 
-    orders.forEach((o) => {
-      if (Array.isArray(o.items)) {
-        o.items.forEach((it: any) => {
-          const name = it.name || 'Grocery Product';
-          const qty = Number(it.quantity) || 1;
-          const price = Number(it.price) || 0;
-          const rev = qty * price;
-          const aisle = it.category || 'General Pantry';
-
-          const existing = itemMap.get(name) || { name, aisle, unitsSold: 0, grossRevenue: 0, price };
-          existing.unitsSold += qty;
-          existing.grossRevenue += rev;
-          itemMap.set(name, existing);
-
-          const deptExisting = deptMap.get(aisle) || { revenue: 0, orders: 0, items: new Map() };
-          deptExisting.revenue += rev;
-          deptExisting.orders += 1;
-          deptExisting.items.set(name, (deptExisting.items.get(name) || 0) + qty);
-          deptMap.set(aisle, deptExisting);
-        });
-      }
-    });
-
-    const sortedItems = Array.from(itemMap.values()).sort((a, b) => b.unitsSold - a.unitsSold);
-    const best = sortedItems.slice(0, 5).map((item, idx) => ({
-      rank: idx + 1,
-      name: item.name,
-      aisle: item.aisle,
-      unitsSold: item.unitsSold,
-      grossRevenue: item.grossRevenue,
-      price: item.price,
-      marginPct: 40,
-      trend: '+15%',
-    }));
-
-    const least = sortedItems.slice(-3).reverse().map((item) => ({
-      name: item.name,
-      aisle: item.aisle,
-      unitsSold: item.unitsSold,
-      grossRevenue: item.grossRevenue,
-      recommendation: 'Feature in weekend special promo baskets',
-    }));
-
-    const totalDeptRev = Array.from(deptMap.values()).reduce((sum, d) => sum + d.revenue, 0) || 1;
-    const depts = Array.from(deptMap.entries()).map(([name, data]) => {
-      let topItem = '';
-      let topQty = 0;
-      data.items.forEach((qty, itName) => {
-        if (qty > topQty) {
-          topQty = qty;
-          topItem = itName;
-        }
-      });
-      return {
-        name,
-        revenue: data.revenue,
-        sharePct: Math.round((data.revenue / totalDeptRev) * 1000) / 10,
-        orders: data.orders,
-        popularItem: topItem || 'Featured Item',
-      };
-    }).sort((a, b) => b.revenue - a.revenue);
-
-    return { departmentBreakdown: depts, bestSellingItems: best, leastSellingItems: least };
-  }, [orders]);
-
-  // Revenue chart data over week
-  const revenueChartData = [
-    { label: 'Mon', revenue: 5120, orders: 154 },
-    { label: 'Tue', revenue: 5460, orders: 165 },
-    { label: 'Wed', revenue: 5890, orders: 178 },
-    { label: 'Thu', revenue: 6240, orders: 189 },
-    { label: 'Fri', revenue: 7380, orders: 224 },
-    { label: 'Sat', revenue: 8150, orders: 246 },
-    { label: 'Sun', revenue: 4610, orders: 140 },
-  ];
-
-  const maxRevenue = Math.max(...revenueChartData.map((d) => d.revenue));
+  const maxRevenue = Math.max(1, ...revenueChartData.map((d) => d.revenue));
 
   // CSV Export
   const handleExportCSV = () => {
@@ -178,7 +95,7 @@ export default function GroceryAnalyticsPage() {
       'data:text/csv;charset=utf-8,' +
       'Metric,Amount\n' +
       `Gross Supermarket Sales,€${financialTotals.grossSales.toFixed(2)}\n` +
-      `Platform Fee (15%),-€${financialTotals.platformCommission.toFixed(2)}\n` +
+      `Platform Fee (0%),€${financialTotals.platformCommission.toFixed(2)}\n` +
       `Net Supermarket Payout,€${financialTotals.netStorePayout.toFixed(2)}\n` +
       `Orders Completed,${financialTotals.completedOrders}\n` +
       `Average Basket Value,€${financialTotals.averageBasketValue.toFixed(2)}\n`;
@@ -192,6 +109,29 @@ export default function GroceryAnalyticsPage() {
     document.body.removeChild(link);
     toast.success('Analytics CSV Exported');
   };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6 pb-20 animate-in fade-in duration-500">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-white/10 pb-5">
+          <div className="space-y-2">
+            <div className="h-3.5 w-40 bg-white/5 animate-pulse rounded-md" />
+            <div className="h-8 w-56 bg-white/10 animate-pulse rounded-md" />
+          </div>
+          <div className="h-9 w-64 bg-white/5 animate-pulse rounded-xl" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] p-5 h-32 animate-pulse" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 rounded-2xl border border-white/10 bg-[#121214] p-5 h-72 animate-pulse" />
+          <div className="rounded-2xl border border-white/10 bg-[#121214] p-5 h-72 animate-pulse" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-20">
@@ -246,25 +186,6 @@ export default function GroceryAnalyticsPage() {
             <Download className="h-3.5 w-3.5 mr-1.5 text-[#FCD223]" />
             CSV
           </Button>
-
-          <Button
-            onClick={() => setIsPdfModalOpen(true)}
-            variant="outline"
-            size="sm"
-            className="rounded-xl border-white/10 bg-[#121214] text-white hover:bg-white/5"
-          >
-            <FileText className="h-3.5 w-3.5 mr-1.5 text-[#FCD223]" />
-            PDF
-          </Button>
-
-          <Button
-            onClick={() => window.print()}
-            size="sm"
-            className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 shadow-md"
-          >
-            <Printer className="h-3.5 w-3.5 mr-1.5" />
-            Print
-          </Button>
         </div>
       </div>
 
@@ -280,7 +201,7 @@ export default function GroceryAnalyticsPage() {
                 Audited Financial Accounting (Gross vs Net)
               </h2>
               <p className="text-xs text-[#A1A1AA]">
-                Transparent breakdown of customer basket totals, 15% platform commission, and net bank payout.
+                Transparent breakdown of customer basket totals and net bank payout (0% platform commission).
               </p>
             </div>
           </div>
@@ -309,18 +230,20 @@ export default function GroceryAnalyticsPage() {
             <p className="text-2xl font-black text-white">
               {financialTotals.completedOrders.toLocaleString()}
             </p>
-            <p className="text-[11px] text-emerald-400 font-medium">98.8% fulfillment success rate</p>
+            <p className="text-[11px] text-emerald-400 font-medium">
+              {financialTotals.fulfillmentRate}% fulfillment success rate
+            </p>
           </div>
 
-          {/* Platform Fee (15%) */}
+          {/* Platform Fee (0%) */}
           <div className="p-4 rounded-xl border border-white/5 bg-[#18181B] space-y-1">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
-              Platform Fee (15%)
+              Platform Fee (0%)
             </p>
             <p className="text-2xl font-black text-blue-400">
-              -€{financialTotals.platformCommission.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              €{financialTotals.platformCommission.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </p>
-            <p className="text-[11px] text-[#71717A]">Gozolt automated dispatch & service</p>
+            <p className="text-[11px] text-[#71717A]">Zero commission on store orders</p>
           </div>
 
           {/* Net Payout to Bank */}
@@ -352,9 +275,6 @@ export default function GroceryAnalyticsPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs font-bold text-emerald-400 flex items-center gap-1">
-              <ArrowUpRight className="h-4 w-4" /> +16.4% vs prev period
-            </span>
             <div className="flex items-center rounded-xl border border-white/10 bg-[#18181B] p-1 text-xs">
               {(['day', 'week', 'month'] as const).map((v) => (
                 <button
@@ -605,67 +525,6 @@ export default function GroceryAnalyticsPage() {
           </div>
         </div>
       </div>
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-          MODAL: PDF EXPORT SUMMARY
-          ────────────────────────────────────────────────────────────────────────── */}
-      <Dialog open={isPdfModalOpen} onOpenChange={setIsPdfModalOpen}>
-        <DialogContent className="max-w-md rounded-2xl border border-white/10 bg-[#121214] text-white p-6 shadow-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-black text-white flex items-center gap-2">
-              <FileText className="h-5 w-5 text-[#FCD223]" />
-              Supermarket Statement (PDF)
-            </DialogTitle>
-            <DialogDescription className="text-xs text-[#A1A1AA]">
-              Generate official audited monthly settlement statement for accounting and tax reporting.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="py-4 space-y-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-[#18181B] border border-white/5 space-y-2">
-              <div className="flex justify-between text-[#A1A1AA]">
-                <span>Reporting Window</span>
-                <span className="text-white font-bold uppercase">{dateRange}</span>
-              </div>
-              <div className="flex justify-between text-[#A1A1AA]">
-                <span>Gross Customer Checkout</span>
-                <span className="text-white font-bold">€{financialTotals.grossSales.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-[#A1A1AA]">
-                <span>Gozolt Commission (15%)</span>
-                <span className="text-blue-400 font-bold">-€{financialTotals.platformCommission.toFixed(2)}</span>
-              </div>
-              <div className="pt-2 border-t border-white/10 flex justify-between text-sm font-black text-white">
-                <span>Net Bank Payout</span>
-                <span className="text-emerald-400">€{financialTotals.netStorePayout.toFixed(2)}</span>
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsPdfModalOpen(false)}
-              className="rounded-xl border-white/10 text-[#A1A1AA] hover:text-white"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setIsPdfModalOpen(false);
-                toast.success('PDF Statement Generated', {
-                  description: 'Document ready for bookkeeping and SEPA reconciliation.',
-                });
-              }}
-              className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90"
-            >
-              Download PDF
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

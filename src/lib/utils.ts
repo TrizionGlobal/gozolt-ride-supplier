@@ -5,6 +5,15 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+/** Capitalizes the first letter of each space-separated word while preserving trailing spaces for controlled inputs. */
+export function capitalizeWords(value: string): string {
+  if (!value) return '';
+  return value
+    .split(' ')
+    .map((word) => (word ? word.charAt(0).toUpperCase() + word.slice(1) : ''))
+    .join(' ');
+}
+
 export function formatStatusLabel(status: string | null | undefined): string {
   if (!status) return 'Unknown';
   return status

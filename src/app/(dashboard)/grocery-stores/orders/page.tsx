@@ -345,7 +345,26 @@ export default function GroceryOrdersPage() {
       {/* ──────────────────────────────────────────────────────────────────────────
           ORDERS LIST
           ────────────────────────────────────────────────────────────────────────── */}
-      {filteredOrders.length === 0 ? (
+      {isLoading ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="h-5 w-32 bg-white/10 animate-pulse rounded-md" />
+                <div className="h-5 w-20 bg-white/10 animate-pulse rounded-full" />
+              </div>
+              <div className="space-y-2">
+                <div className="h-3 w-3/4 bg-white/5 animate-pulse rounded-md" />
+                <div className="h-3 w-1/2 bg-white/5 animate-pulse rounded-md" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-white/5">
+                <div className="h-8 w-24 bg-white/10 animate-pulse rounded-xl" />
+                <div className="h-8 w-28 bg-white/10 animate-pulse rounded-xl" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filteredOrders.length === 0 ? (
         <div className="rounded-2xl border border-white/10 bg-[#121214] p-16 text-center text-[#71717A]">
           <ShoppingBag className="mx-auto h-12 w-12 text-[#27272A] mb-3" />
           <p className="text-base font-bold text-white">No orders in this view</p>

@@ -185,6 +185,41 @@ class FoodGrocerySupplierService {
     return res.data;
   }
 
+  async getReviews(): Promise<{
+    averageRating: number;
+    totalReviews: number;
+    reviews: Array<{
+      id: string;
+      customerName: string;
+      isVerifiedBuyer: boolean;
+      orderNumber: string;
+      orderItems: string[];
+      orderTotal: number;
+      rating: number;
+      deliveryRating?: number | null;
+      reviewTitle?: string;
+      reviewComment: string;
+      reviewDate: string;
+    }>;
+  }> {
+    const res = await apiClient.get('/food-grocery/supplier/reviews');
+    return res.data;
+  }
+
+  async getAnalytics(range = '30d'): Promise<any> {
+    const res = await apiClient.get('/food-grocery/supplier/analytics', {
+      params: { range },
+    });
+    return res.data;
+  }
+
+  async getDashboard(range: 'today' | 'week' | 'month' = 'today'): Promise<any> {
+    const res = await apiClient.get('/food-grocery/supplier/dashboard', {
+      params: { range },
+    });
+    return res.data;
+  }
+
   async acceptOrder(orderId: string): Promise<any> {
     const res = await apiClient.post(`/food-grocery/supplier/orders/${orderId}/accept`);
     return res.data;

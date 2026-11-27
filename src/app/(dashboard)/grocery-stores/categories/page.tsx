@@ -62,6 +62,8 @@ export default function GroceryCategoriesPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [viewMode, setViewMode] = useState<'GRID' | 'TABLE'>('GRID');
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Dialog States
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -125,7 +127,7 @@ export default function GroceryCategoriesPage() {
           name: c.name,
           slug: c.slug || c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
           description: c.description || '',
-          imageUrl: c.imageUrl || 'https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=400&q=80',
+          imageUrl: c.imageUrl || '',
           displayOrder: c.displayOrder || 1,
           itemCount: c.itemCount || 0,
           status: c.isActive ? 'ACTIVE' : 'INACTIVE',
@@ -193,8 +195,8 @@ export default function GroceryCategoriesPage() {
     );
     try {
       await foodGrocerySupplierService.updateCategory(cat.id, { isActive: newStatus === 'ACTIVE' });
-      toast.success(`Category "${cat.name}" is now ${newStatus.toLowerCase()}`, {
-        description: newStatus === 'ACTIVE' ? 'Shoppers can browse items in this category.' : 'Category hidden from mobile store catalogue.',
+      toast.success(newStatus === 'ACTIVE' ? 'Category Activated' : 'Category Deactivated', {
+        description: `"${cat.name}" is now ${newStatus.toLowerCase()}.`,
       });
     } catch (err: any) {
       setCategories((prev) =>
@@ -222,13 +224,13 @@ export default function GroceryCategoriesPage() {
       name: formName.trim(),
       slug: autoSlug,
       description: formDescription.trim(),
-      imageUrl: formImageUrl.trim() || 'https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=400&q=80',
+      imageUrl: formImageUrl.trim(),
       displayOrder: Number(formDisplayOrder) || 1,
       itemCount: 0,
       status: formStatus,
     };
 
-    setIsAddOpen(false);
+    setIsSubmitting(true);
     try {
       const created = await foodGrocerySupplierService.createCategory({
         name: newCat.name,
@@ -242,13 +244,16 @@ export default function GroceryCategoriesPage() {
       } else {
         await loadData();
       }
-      toast.success('Grocery Aisle Category Added', {
-        description: `"${newCat.name}" is now available in your supermarket catalogue.`,
+      setIsAddOpen(false);
+      toast.success('Category Created', {
+        description: `"${newCat.name}" has been created.`,
       });
     } catch (err: any) {
-      toast.error('Failed to create aisle category', {
+      toast.error('Failed to create category', {
         description: err?.response?.data?.message || 'Please try again.',
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -256,7 +261,7 @@ export default function GroceryCategoriesPage() {
     e.preventDefault();
     if (!selectedCategory) return;
     if (!formName.trim()) {
-      toast.error('Aisle category name is required');
+      toast.error('Category name is required');
       return;
     }
 
@@ -270,7 +275,7 @@ export default function GroceryCategoriesPage() {
       status: formStatus,
     };
 
-    setIsEditOpen(false);
+    setIsSubmitting(true);
     try {
       await foodGrocerySupplierService.updateCategory(selectedCategory.id, {
         name: updated.name,
@@ -280,29 +285,35 @@ export default function GroceryCategoriesPage() {
         isActive: updated.status === 'ACTIVE',
       });
       await loadData();
+      setIsEditOpen(false);
       toast.success('Category Updated', {
-        description: `Changes saved for "${updated.name}".`,
+        description: `"${updated.name}" has been updated.`,
       });
     } catch (err: any) {
       toast.error('Failed to update category', {
         description: err?.response?.data?.message || 'Please try again.',
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleConfirmDelete = async () => {
     if (!selectedCategory) return;
-    setIsDeleteOpen(false);
+    setIsDeleting(true);
     try {
       await foodGrocerySupplierService.deleteCategory(selectedCategory.id);
       setCategories((prev) => prev.filter((c) => c.id !== selectedCategory.id));
-      toast.success('Category Removed', {
+      setIsDeleteOpen(false);
+      toast.success('Category Deleted', {
         description: `"${selectedCategory.name}" has been deleted.`,
       });
     } catch (err: any) {
-      toast.error('Cannot delete category', {
+      toast.error('Failed to delete category', {
         description: err?.response?.data?.message || 'Please remove or reassign products in this category first.',
       });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -404,7 +415,20 @@ export default function GroceryCategoriesPage() {
       {/* ──────────────────────────────────────────────────────────────────────────
           CATEGORIES LIST: GRID OR TABLE
           ────────────────────────────────────────────────────────────────────────── */}
-      {filteredCategories.length === 0 ? (
+      {isLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] overflow-hidden">
+              <div className="h-36 w-full bg-white/5 animate-pulse" />
+              <div className="p-4 space-y-3">
+                <div className="h-4 w-3/4 bg-white/10 animate-pulse rounded-md" />
+                <div className="h-3 w-full bg-white/5 animate-pulse rounded-md" />
+                <div className="h-3 w-1/2 bg-white/5 animate-pulse rounded-md" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filteredCategories.length === 0 ? (
         <div className="rounded-2xl border border-white/10 bg-[#121214] p-12 text-center text-[#71717A]">
           <ShoppingBag className="mx-auto h-12 w-12 text-[#27272A] mb-3" />
           <p className="text-base font-bold text-white">No product categories found</p>
@@ -429,11 +453,17 @@ export default function GroceryCategoriesPage() {
             >
               {/* Image banner */}
               <div className="relative h-36 w-full bg-[#18181B] overflow-hidden">
-                <img
-                  src={cat.imageUrl}
-                  alt={cat.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
+                {cat.imageUrl ? (
+                  <img
+                    src={cat.imageUrl}
+                    alt={cat.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-[#18181B]">
+                    <ShoppingBag className="h-10 w-10 text-zinc-600" />
+                  </div>
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#121214] via-black/30 to-transparent" />
                 <div className="absolute top-2.5 right-2.5">
                   <Badge
@@ -531,11 +561,17 @@ export default function GroceryCategoriesPage() {
                   <td className="py-3 pl-4 font-mono font-bold text-white/60">#{cat.displayOrder}</td>
                   <td className="py-3">
                     <div className="flex items-center gap-3">
-                      <img
-                        src={cat.imageUrl}
-                        alt={cat.name}
-                        className="h-9 w-9 rounded-lg object-cover border border-white/10 shrink-0"
-                      />
+                      {cat.imageUrl ? (
+                        <img
+                          src={cat.imageUrl}
+                          alt={cat.name}
+                          className="h-9 w-9 rounded-lg object-cover border border-white/10 shrink-0"
+                        />
+                      ) : (
+                        <div className="h-9 w-9 rounded-lg bg-[#18181B] border border-white/10 shrink-0 flex items-center justify-center">
+                          <ShoppingBag className="h-4 w-4 text-zinc-600" />
+                        </div>
+                      )}
                       <div>
                         <p className="font-bold text-white text-sm">{cat.name}</p>
                         <p className="text-[11px] text-[#A1A1AA] line-clamp-1 max-w-xs">{cat.description}</p>
@@ -738,9 +774,17 @@ export default function GroceryCategoriesPage() {
               </Button>
               <Button
                 type="submit"
-                className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90"
+                disabled={isSubmitting}
+                className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 disabled:opacity-60"
               >
-                Save Category
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  'Save Category'
+                )}
               </Button>
             </DialogFooter>
           </form>
@@ -900,9 +944,17 @@ export default function GroceryCategoriesPage() {
               </Button>
               <Button
                 type="submit"
-                className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90"
+                disabled={isSubmitting}
+                className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 disabled:opacity-60"
               >
-                Save Changes
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  'Save Changes'
+                )}
               </Button>
             </DialogFooter>
           </form>
@@ -940,10 +992,18 @@ export default function GroceryCategoriesPage() {
             </Button>
             <Button
               type="button"
+              disabled={isDeleting}
               onClick={handleConfirmDelete}
-              className="rounded-xl bg-red-500 font-bold text-white hover:bg-red-600"
+              className="rounded-xl bg-red-500 font-bold text-white hover:bg-red-600 disabled:opacity-60"
             >
-              Delete Category
+              {isDeleting ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete Category'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -42,7 +42,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
+import { cn, capitalizeWords } from '@/lib/utils';
 import {
   foodGrocerySupplierService,
   SupplierCategory,
@@ -61,7 +61,8 @@ export interface MenuCategory {
 
 export default function RestaurantCategoriesPage() {
   const [categories, setCategories] = useState<MenuCategory[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Load from backend on mount
   useEffect(() => {
@@ -212,8 +213,14 @@ export default function RestaurantCategoriesPage() {
       const slug = formName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
       if (formMode === 'ADD') {
+        const created = await foodGrocerySupplierService.createCategory({
+          name: formName.trim(),
+          description: formDescription.trim() || 'Delicious kitchen category items.',
+          imageUrl: formImageUrl || '',
+          displayOrder: Number(formDisplayOrder) || categories.length + 1,
+        });
         const newCategory: MenuCategory = {
-          id: `cat-${Date.now()}`,
+          id: created?.id || `cat-${Date.now()}`,
           name: formName.trim(),
           slug,
           description: formDescription.trim() || 'Delicious kitchen category items.',
@@ -222,28 +229,18 @@ export default function RestaurantCategoriesPage() {
           itemCount: 0,
           status: formStatus,
         };
-
         setCategories((prev) => [...prev, newCategory]);
-        try {
-          const created = await foodGrocerySupplierService.createCategory({
-            name: newCategory.name,
-            description: newCategory.description,
-            imageUrl: newCategory.imageUrl,
-            displayOrder: newCategory.displayOrder,
-          });
-          if (created?.id) {
-            setCategories((prev) =>
-              prev.map((c) => (c.id === newCategory.id ? { ...c, id: created.id } : c))
-            );
-          }
-        } catch (err: any) {
-          console.warn('Backend category sync fallback (local state preserved):', err);
-        }
-
         toast.success('Category Created', {
-          description: `"${newCategory.name}" added to menu catalog.`,
+          description: `"${newCategory.name}" has been created.`,
         });
       } else if (editingCategoryId) {
+        await foodGrocerySupplierService.updateCategory(editingCategoryId, {
+          name: formName.trim(),
+          description: formDescription.trim(),
+          imageUrl: formImageUrl || undefined,
+          displayOrder: Number(formDisplayOrder),
+          isActive: formStatus === 'ACTIVE',
+        });
         setCategories((prev) =>
           prev.map((c) =>
             c.id === editingCategoryId
@@ -259,23 +256,16 @@ export default function RestaurantCategoriesPage() {
               : c
           )
         );
-
-        try {
-          await foodGrocerySupplierService.updateCategory(editingCategoryId, {
-            name: formName.trim(),
-            displayOrder: Number(formDisplayOrder),
-            isActive: formStatus === 'ACTIVE',
-          });
-        } catch (err) {
-          console.warn('Backend category update sync fallback:', err);
-        }
-
         toast.success('Category Updated', {
-          description: `Category "${formName}" changes saved.`,
+          description: `"${formName.trim()}" has been updated.`,
         });
       }
 
       setIsFormOpen(false);
+    } catch (err: any) {
+      toast.error(formMode === 'ADD' ? 'Failed to create category' : 'Failed to update category', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -294,13 +284,17 @@ export default function RestaurantCategoriesPage() {
 
     try {
       await foodGrocerySupplierService.toggleCategoryStatus(id, nextStatus === 'ACTIVE');
-    } catch (err) {
-      console.warn('Backend status toggle sync fallback:', err);
+      toast.success(nextStatus === 'ACTIVE' ? 'Category Activated' : 'Category Deactivated', {
+        description: `"${currentCat.name}" is now ${nextStatus.toLowerCase()}.`,
+      });
+    } catch (err: any) {
+      setCategories((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, status: currentCat.status } : c))
+      );
+      toast.error('Failed to update category status', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     }
-
-    toast.info(`Category ${nextStatus === 'ACTIVE' ? 'Activated' : 'Hidden'}`, {
-      description: `"${currentCat.name}" is now ${nextStatus === 'ACTIVE' ? 'Active on customer app' : 'Hidden'}.`,
-    });
   };
 
   // Open Delete Dialog
@@ -315,29 +309,58 @@ export default function RestaurantCategoriesPage() {
     if (!deletingCategory) return;
 
     if (deletingCategory.itemCount > 0) {
-      toast.error('Safe Deletion Check Blocked', {
-        description: `Cannot delete "${deletingCategory.name}" because it contains ${deletingCategory.itemCount} dish(es). Deactivate it or reassign dishes first.`,
+      toast.error('Cannot delete category', {
+        description: `Please remove or reassign the ${deletingCategory.itemCount} dish(es) in "${deletingCategory.name}" first.`,
       });
       return;
     }
 
     const catToDelete = deletingCategory;
-    setCategories((prev) => prev.filter((c) => c.id !== catToDelete.id));
-    setIsDeleteOpen(false);
-    setDeletingCategory(null);
-
+    setIsDeleting(true);
     try {
       await foodGrocerySupplierService.deleteCategory(catToDelete.id);
+      setCategories((prev) => prev.filter((c) => c.id !== catToDelete.id));
+      setIsDeleteOpen(false);
+      setDeletingCategory(null);
+      toast.success('Category Deleted', {
+        description: `"${catToDelete.name}" has been deleted.`,
+      });
     } catch (err: any) {
-      console.warn('Backend category deletion fallback:', err);
+      toast.error('Failed to delete category', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
+    } finally {
+      setIsDeleting(false);
     }
-
-    toast.success('Category Deleted', {
-      description: `"${catToDelete.name}" has been removed from menu.`,
-    });
   };
 
-  return (
+  return isLoading ? (
+    <div className="space-y-6 pb-20 animate-in fade-in duration-500">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-5">
+        <div className="space-y-2">
+          <div className="h-3.5 w-40 bg-white/5 animate-pulse rounded-md" />
+          <div className="h-8 w-56 bg-white/10 animate-pulse rounded-md" />
+          <div className="h-3.5 w-80 bg-white/5 animate-pulse rounded-md" />
+        </div>
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 w-20 bg-white/5 animate-pulse rounded-xl" />
+          <div className="h-9 w-32 bg-white/10 animate-pulse rounded-xl" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        {[...Array(8)].map((_, i) => (
+          <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] overflow-hidden">
+            <div className="h-36 w-full bg-white/5 animate-pulse" />
+            <div className="p-4 space-y-2.5">
+              <div className="h-4 w-32 bg-white/10 animate-pulse rounded-md" />
+              <div className="h-3 w-full bg-white/5 animate-pulse rounded-md" />
+              <div className="h-8 w-full bg-white/5 animate-pulse rounded-lg mt-2" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : (
     <div className="space-y-6 pb-20">
       {/* ──────────────────────────────────────────────────────────────────────────
           TOP BAR & NAVIGATION
@@ -835,7 +858,7 @@ export default function RestaurantCategoriesPage() {
               <Input
                 placeholder="Enter Category Name"
                 value={formName}
-                onChange={(e) => setFormName(e.target.value)}
+                onChange={(e) => setFormName(capitalizeWords(e.target.value))}
                 className="mt-1 border-white/10 bg-[#18181B] text-xs text-white capitalize"
               />
             </div>
@@ -1032,17 +1055,24 @@ export default function RestaurantCategoriesPage() {
             <Button
               variant="outline"
               onClick={() => setIsDeleteOpen(false)}
+              disabled={isDeleting}
               className="border-white/10 text-zinc-400 hover:text-white"
             >
               Cancel
             </Button>
             <Button
               variant="destructive"
-              disabled={Boolean(deletingCategory && deletingCategory.itemCount > 0)}
+              disabled={isDeleting || Boolean(deletingCategory && deletingCategory.itemCount > 0)}
               onClick={handleConfirmDelete}
               className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold text-xs"
             >
-              Confirm Delete
+              {isDeleting ? (
+                <>
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Deleting...
+                </>
+              ) : (
+                'Confirm Delete'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

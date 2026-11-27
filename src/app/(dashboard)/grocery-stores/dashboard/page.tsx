@@ -26,6 +26,7 @@ import {
   Package,
   Activity,
   UserCheck,
+  Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -38,9 +39,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export default function GroceryDashboardPage() {
-  const [data, setData] = useState<SupplierProfileResponse | null>(null);
-  const [activeOrders, setActiveOrders] = useState<SupplierOrder[]>([]);
-  const [completedOrders, setCompletedOrders] = useState<SupplierOrder[]>([]);
+  const [dashboard, setDashboard] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -52,18 +51,14 @@ export default function GroceryDashboardPage() {
   const [lowStockItems, setLowStockItems] = useState<
     Array<{ id: string; name: string; aisle: string; unitsLeft: number; price: number; outOfStock: boolean }>
   >([]);
+  const [togglingItemId, setTogglingItemId] = useState<string | null>(null);
 
-  const loadData = async () => {
+  const loadData = async (range: 'today' | 'week' | 'month' = dateFilter) => {
     try {
       setIsRefreshing(true);
-      const [profile, active, completed] = await Promise.all([
-        foodGrocerySupplierService.getProfile(),
-        foodGrocerySupplierService.getOrders('active'),
-        foodGrocerySupplierService.getOrders('completed'),
-      ]);
-      setData(profile);
-      setActiveOrders(Array.isArray(active) ? active : []);
-      setCompletedOrders(Array.isArray(completed) ? completed : []);
+      const res = await foodGrocerySupplierService.getDashboard(range);
+      setDashboard(res);
+      setLowStockItems(Array.isArray(res?.lowStockItems) ? res.lowStockItems : []);
     } catch (err) {
       console.error('Failed to load grocery dashboard:', err);
     } finally {
@@ -73,27 +68,27 @@ export default function GroceryDashboardPage() {
   };
 
   useEffect(() => {
-    loadData();
-    const interval = setInterval(loadData, 12000);
-    return () => clearInterval(interval);
-  }, []);
+    loadData(dateFilter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateFilter]);
 
-  const storeName = data?.business?.name || 'Gozolt Partner Supermarket';
+  const storeName = dashboard?.business?.name || 'Gozolt Partner Supermarket';
 
   // Export report function
   const handleExportReport = () => {
-    const totalRev = (data?.stats?.totalRevenue ?? activeOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0)).toFixed(2);
-    const totalCount = data?.stats?.totalOrders ?? (activeOrders.length + completedOrders.length);
-    const avgBasket = totalCount > 0 ? (Number(totalRev) / totalCount).toFixed(2) : '0.00';
+    const totalRev = Number(dashboard?.stats?.grossSales ?? 0).toFixed(2);
+    const totalCount = Number(dashboard?.stats?.totalOrdersCount ?? 0);
+    const avgBasket = Number(dashboard?.stats?.avgBasketSize ?? 0).toFixed(2);
+    const activeCount = Number(dashboard?.stats?.activeOrdersCount ?? 0);
 
     const csvContent =
       'data:text/csv;charset=utf-8,' +
       'Metric,Value,Period,Growth\n' +
-      `Active Picking Orders,${activeOrders.length},Realtime,Live\n` +
+      `Active Picking Orders,${activeCount},Realtime,Live\n` +
       `Completed Deliveries,${totalCount},${dateFilter},Live\n` +
       `Gross Supermarket Sales,€${totalRev},${dateFilter},Live\n` +
       `Average Basket Value,€${avgBasket},${dateFilter},Live\n` +
-      `Store Rating,${data?.business?.rating || '5.0'},All Time,${data?.business?.ratingCount || 0} Verified Shoppers\n`;
+      `Store Rating,${dashboard?.business?.rating || '5.0'},All Time,${dashboard?.business?.ratingCount || 0} Verified Shoppers\n`;
 
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
@@ -102,25 +97,37 @@ export default function GroceryDashboardPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success('Supermarket report exported successfully', {
-      description: `Downloaded operational summary for ${storeName} (${dateFilter.toUpperCase()})`,
+    toast.success('Report Exported', {
+      description: `Downloaded summary for ${storeName} (${dateFilter.toUpperCase()}).`,
     });
   };
 
-  const toggleStockStatus = (id: string) => {
-    setLowStockItems((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, outOfStock: !item.outOfStock } : item
-      )
-    );
-    toast.info('Aisle shelf inventory updated', {
-      description: 'Stock status has been synced with customer mobile shopping app.',
-    });
+  const toggleStockStatus = async (id: string) => {
+    const target = lowStockItems.find((item) => item.id === id);
+    if (!target) return;
+    const nextAvailable = target.outOfStock;
+    setTogglingItemId(id);
+    try {
+      await foodGrocerySupplierService.toggleProductAvailability(id, nextAvailable);
+      setLowStockItems((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, outOfStock: !nextAvailable } : item
+        )
+      );
+      toast.success('Product Stock Updated', {
+        description: 'Stock status has been updated.',
+      });
+    } catch (err: any) {
+      toast.error('Failed to update stock status', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
+    } finally {
+      setTogglingItemId(null);
+    }
   };
 
-  // Supermarket Hourly Order & Basket Velocity Chart derived dynamically from live orders
-  const ordersChartData = useMemo(() => {
-    const slots = [
+  const ordersChartData: Array<{ time: string; orders: number; revenue: number }> =
+    dashboard?.ordersChartData ?? [
       { time: '08:00', orders: 0, revenue: 0 },
       { time: '10:00', orders: 0, revenue: 0 },
       { time: '12:00', orders: 0, revenue: 0 },
@@ -129,101 +136,91 @@ export default function GroceryDashboardPage() {
       { time: '18:00', orders: 0, revenue: 0 },
       { time: '20:00', orders: 0, revenue: 0 },
     ];
-    const all = [...activeOrders, ...completedOrders];
-    all.forEach((o) => {
-      const d = new Date(o.createdAt);
-      const hour = d.getHours();
-      let slotIdx = 0;
-      if (hour >= 20) slotIdx = 6;
-      else if (hour >= 18) slotIdx = 5;
-      else if (hour >= 16) slotIdx = 4;
-      else if (hour >= 14) slotIdx = 3;
-      else if (hour >= 12) slotIdx = 2;
-      else if (hour >= 10) slotIdx = 1;
-      slots[slotIdx].orders += 1;
-      slots[slotIdx].revenue += Number(o.totalAmount) || 0;
-    });
-    return slots;
-  }, [activeOrders, completedOrders]);
 
   const maxOrders = Math.max(1, ...ordersChartData.map((d) => d.orders));
   const maxRevenue = Math.max(1, ...ordersChartData.map((d) => d.revenue));
 
-  // Top Selling Grocery Essentials derived dynamically from live orders
-  const topSellingProducts = useMemo(() => {
-    const map = new Map<string, { name: string; aisle: string; units: number; revenue: number }>();
-    const all = [...activeOrders, ...completedOrders];
-    all.forEach((o) => {
-      (o.items || []).forEach((it: any) => {
-        const name = it.name || 'Product';
-        const qty = Number(it.quantity) || 1;
-        const price = Number(it.price) || 0;
-        const aisle = it.category || 'General Pantry';
-        const existing = map.get(name) || { name, aisle, units: 0, revenue: 0 };
-        existing.units += qty;
-        existing.revenue += qty * price;
-        map.set(name, existing);
-      });
-    });
-    const list = Array.from(map.values()).sort((a, b) => b.units - a.units);
-    const maxUnits = list[0]?.units || 1;
-    return list.slice(0, 5).map((p) => ({
-      ...p,
-      pct: Math.round((p.units / maxUnits) * 100),
-    }));
-  }, [activeOrders, completedOrders]);
+  const topSellingProducts: any[] = dashboard?.topSellingProducts ?? [];
+  const recentOrders: any[] = dashboard?.activeOrders ?? [];
+  const recentShopperReviews: any[] = dashboard?.recentReviews ?? [];
+  const liveStoreActivity: any[] = dashboard?.liveStoreActivity ?? [];
 
-  // Dynamic Supermarket Orders derived from active orders
-  const recentOrders = useMemo(() => {
-    return activeOrders.slice(0, 5).map((o) => {
-      const summary = o.items.map((it) => `${it.quantity}x ${it.name}`).join(', ');
-      return {
-        id: o.formattedBookingId || `#GZ-${o.id.slice(0, 6)}`,
-        customer: o.customerName || 'Customer',
-        itemsCount: o.items.reduce((acc, it) => acc + it.quantity, 0),
-        itemsSummary: summary || 'Packaged Groceries',
-        amount: o.totalAmount,
-        status: o.status,
-        time: new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        courier: o.driverName || 'Courier Assigned',
-      };
-    });
-  }, [activeOrders]);
+  const activeOrdersCount = Number(dashboard?.stats?.activeOrdersCount ?? 0);
+  const completedDeliveriesCount = Number(dashboard?.stats?.completedDeliveriesCount ?? 0);
+  const totalOrdersCount = Number(dashboard?.stats?.totalOrdersCount ?? 0);
+  const grossSales = Number(dashboard?.stats?.grossSales ?? 0);
+  const avgBasketSize = Number(dashboard?.stats?.avgBasketSize ?? 0);
+  const storeRatingCount = Number(dashboard?.business?.ratingCount ?? 0);
+  const storeRating = Number(dashboard?.business?.rating || 5.0);
 
-  // Recent Shopper Reviews derived dynamically from completed orders with ratings
-  const recentShopperReviews = useMemo(() => {
-    const list: any[] = [];
-    completedOrders.forEach((o: any) => {
-      if (o.rating || o.orderRating) {
-        const r = o.rating || o.orderRating;
-        list.push({
-          id: r.id || o.id,
-          customer: o.customerName || 'Verified Shopper',
-          rating: Number(r.rating || r.businessRating || 5),
-          comment: r.comment || r.feedback || 'Fresh products and prompt delivery.',
-          time: new Date(r.createdAt || o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          basket: (o.items || [])[0]?.name ? `${(o.items || [])[0].name} & essentials` : 'Grocery Basket',
-        });
-      }
-    });
-    return list.slice(0, 3);
-  }, [completedOrders]);
+  if (isLoading) {
+    return (
+      <div className="space-y-6 pb-20 animate-in fade-in duration-500">
+        {/* Header Skeleton */}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-white/10 pb-5">
+          <div className="space-y-2">
+            <div className="h-3.5 w-44 bg-white/5 animate-pulse rounded-md" />
+            <div className="h-8 w-64 bg-white/10 animate-pulse rounded-md" />
+            <div className="h-4 w-72 bg-white/5 animate-pulse rounded-md" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="h-9 w-40 bg-white/5 animate-pulse rounded-xl" />
+            <div className="h-9 w-24 bg-white/5 animate-pulse rounded-xl" />
+            <div className="h-9 w-32 bg-white/5 animate-pulse rounded-xl" />
+            <div className="h-9 w-28 bg-white/10 animate-pulse rounded-xl" />
+          </div>
+        </div>
 
-  // Live Activity Log derived dynamically from active orders
-  const liveStoreActivity = useMemo(() => {
-    return activeOrders.slice(0, 5).map((o, idx) => ({
-      id: `act-${o.id}-${idx}`,
-      text: o.status === 'READY_FOR_PICKUP'
-        ? `Order ${o.formattedBookingId || o.id.slice(0, 6)} is bagged and ready at handover counter`
-        : o.status === 'PREPARING'
-        ? `Picker is picking items for order ${o.formattedBookingId || o.id.slice(0, 6)}`
-        : o.driverName
-        ? `Courier ${o.driverName} assigned for order ${o.formattedBookingId || o.id.slice(0, 6)}`
-        : `New order ${o.formattedBookingId || o.id.slice(0, 6)} received from ${o.customerName || 'Customer'}`,
-      time: new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      type: o.status === 'READY_FOR_PICKUP' ? 'picker' : o.driverName ? 'driver' : 'order',
-    }));
-  }, [activeOrders]);
+        {/* KPI Cards Skeleton */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] p-5">
+              <div className="flex items-center justify-between">
+                <div className="space-y-2.5 w-full">
+                  <div className="h-3 w-28 bg-white/10 animate-pulse rounded-md" />
+                  <div className="h-8 w-20 bg-white/10 animate-pulse rounded-md" />
+                </div>
+                <div className="h-12 w-12 shrink-0 bg-white/10 animate-pulse rounded-xl" />
+              </div>
+              <div className="mt-4 pt-3 border-t border-white/5 flex justify-between">
+                <div className="h-3 w-24 bg-white/5 animate-pulse rounded-md" />
+                <div className="h-3 w-16 bg-white/5 animate-pulse rounded-md" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Quick Actions Skeleton */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#121214] p-3.5">
+              <div className="h-10 w-10 shrink-0 rounded-lg bg-white/10 animate-pulse" />
+              <div className="space-y-2 w-full">
+                <div className="h-3 w-24 bg-white/10 animate-pulse rounded-md" />
+                <div className="h-2.5 w-20 bg-white/5 animate-pulse rounded-md" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Main Content Skeleton */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 rounded-2xl border border-white/10 bg-[#121214] p-5 h-[300px]">
+            <div className="h-5 w-52 bg-white/10 animate-pulse rounded-md mb-4" />
+            <div className="h-[210px] w-full bg-white/5 animate-pulse rounded-xl" />
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-[#121214] p-5 h-[300px]">
+            <div className="h-5 w-40 bg-white/10 animate-pulse rounded-md mb-4" />
+            <div className="space-y-3">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="h-14 w-full bg-white/5 animate-pulse rounded-xl" />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-20">
@@ -238,19 +235,19 @@ export default function GroceryDashboardPage() {
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
             </span>
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-              Supermarket Live • Accepting Mobile Orders
+              Supermarket Live • Accepting Orders
             </span>
           </div>
           <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-2xl font-black text-white md:text-3xl tracking-tight">
+            <h1 className="text-2xl font-black text-white md:text-3xl tracking-tight capitalize">
               {storeName}
             </h1>
             <Badge className="bg-emerald-500/15 border-emerald-500/30 text-emerald-400 text-xs font-semibold px-2 py-0.5">
               Verified Partner
             </Badge>
           </div>
-          <p className="text-sm text-[#A1A1AA] mt-0.5">
-            {data?.business?.address || 'Merchants Street, Valletta'} • Live grocery picking, aisle inventory & fast courier dispatch
+          <p className="text-sm text-[#A1A1AA] mt-0.5 capitalize">
+            {dashboard?.business?.address || dashboard?.business?.city || 'Live grocery picking, aisle inventory & fast courier dispatch'}
           </p>
         </div>
 
@@ -274,7 +271,7 @@ export default function GroceryDashboardPage() {
           </div>
 
           <Button
-            onClick={loadData}
+            onClick={() => loadData(dateFilter)}
             disabled={isRefreshing}
             variant="outline"
             size="sm"
@@ -300,7 +297,7 @@ export default function GroceryDashboardPage() {
               className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 shadow-[0_0_20px_rgba(252,210,35,0.2)]"
             >
               <ClipboardList className="h-4 w-4 mr-1.5" />
-              Live Orders ({activeOrders.length || 3})
+              Live Orders ({activeOrdersCount})
             </Button>
           </Link>
         </div>
@@ -320,11 +317,11 @@ export default function GroceryDashboardPage() {
                 </p>
                 <div className="flex items-baseline gap-2 mt-2">
                   <span className="text-3xl font-black text-white group-hover:text-emerald-400 transition-colors">
-                    {activeOrders.length > 0 ? activeOrders.length : 3}
+                    {activeOrdersCount}
                   </span>
                   <span className="text-xs font-bold text-emerald-400 flex items-center">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 mr-1 animate-pulse" />
-                    In Progress
+                    <span className={cn('h-2 w-2 rounded-full bg-emerald-400 mr-1', activeOrdersCount > 0 && 'animate-pulse')} />
+                    {activeOrdersCount > 0 ? 'In Progress' : 'Idle'}
                   </span>
                 </div>
               </div>
@@ -333,7 +330,7 @@ export default function GroceryDashboardPage() {
               </div>
             </div>
             <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-[#A1A1AA]">
-              <span>Avg. pick & pack: 14 mins</span>
+              <span>{activeOrdersCount === 0 ? 'Queue clear' : `${activeOrdersCount} awaiting dispatch`}</span>
               <span className="text-emerald-400 font-semibold group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5">
                 Open queue <ArrowRight className="h-3 w-3" />
               </span>
@@ -341,7 +338,7 @@ export default function GroceryDashboardPage() {
           </div>
         </Link>
 
-        {/* Card 2: Today's Fulfilled Deliveries */}
+        {/* Card 2: Fulfilled Deliveries */}
         <div className="rounded-2xl border border-white/10 bg-[#121214] p-5 shadow-lg flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <div>
@@ -349,10 +346,7 @@ export default function GroceryDashboardPage() {
                 Completed Deliveries
               </p>
               <div className="flex items-baseline gap-2 mt-2">
-                <span className="text-3xl font-black text-white">48</span>
-                <span className="text-xs font-bold text-blue-400 flex items-center gap-0.5">
-                  <ArrowUpRight className="h-3 w-3" /> +14.8%
-                </span>
+                <span className="text-3xl font-black text-white">{completedDeliveriesCount}</span>
               </div>
             </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
@@ -360,8 +354,8 @@ export default function GroceryDashboardPage() {
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-[#A1A1AA]">
-            <span>Total baskets completed: 1,840</span>
-            <span className="text-white/60">On-time rate: 98.4%</span>
+            <span>Total orders: {totalOrdersCount}</span>
+            <span className="text-white/60">Live count</span>
           </div>
         </div>
 
@@ -374,10 +368,7 @@ export default function GroceryDashboardPage() {
               </p>
               <div className="flex items-baseline gap-2 mt-2">
                 <span className="text-3xl font-black text-emerald-400">
-                  €1,842.50
-                </span>
-                <span className="text-xs font-bold text-emerald-400 flex items-center gap-0.5">
-                  <ArrowUpRight className="h-3 w-3" /> +19.2%
+                  €{grossSales.toFixed(2)}
                 </span>
               </div>
             </div>
@@ -386,7 +377,7 @@ export default function GroceryDashboardPage() {
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-[#A1A1AA]">
-            <span>Avg. basket size: <strong className="text-white">€34.20</strong></span>
+            <span>Avg. basket size: <strong className="text-white">€{avgBasketSize.toFixed(2)}</strong></span>
             <span className="text-emerald-400 font-semibold">Automatic payout</span>
           </div>
         </div>
@@ -400,11 +391,11 @@ export default function GroceryDashboardPage() {
               </p>
               <div className="flex items-baseline gap-2 mt-2">
                 <span className="text-3xl font-black text-white flex items-center gap-1.5">
-                  4.9
+                  {storeRating.toFixed(1)}
                   <Star className="h-5 w-5 fill-[#FCD223] text-[#FCD223]" />
                 </span>
                 <span className="text-xs text-[#A1A1AA]">
-                  (248 reviews)
+                  ({storeRatingCount} {storeRatingCount === 1 ? 'review' : 'reviews'})
                 </span>
               </div>
             </div>
@@ -413,7 +404,9 @@ export default function GroceryDashboardPage() {
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-[#A1A1AA]">
-            <span className="text-emerald-400 font-medium">99.1% Positive Experience</span>
+            <span className="text-emerald-400 font-medium">
+              {storeRatingCount > 0 ? 'Verified shopper ratings' : 'No reviews yet'}
+            </span>
             <Link href="/grocery-stores/reviews" className="text-[#FCD223] hover:underline">
               View All
             </Link>
@@ -532,10 +525,10 @@ export default function GroceryDashboardPage() {
                             order.status === 'PICKING'
                               ? 'bg-[#FCD223]/15 text-[#FCD223] border-[#FCD223]/30'
                               : order.status === 'PACKED_READY'
-                              ? 'bg-blue-500/15 text-blue-400 border-blue-500/30'
-                              : order.status === 'DISPATCHED'
-                              ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
-                              : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                ? 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+                                : order.status === 'DISPATCHED'
+                                  ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+                                  : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                           )}
                         >
                           {order.status.replace(/_/g, ' ')}
@@ -779,12 +772,12 @@ export default function GroceryDashboardPage() {
                         act.type === 'order'
                           ? 'bg-[#FCD223]'
                           : act.type === 'driver'
-                          ? 'bg-blue-400'
-                          : act.type === 'picker'
-                          ? 'bg-emerald-400'
-                          : act.type === 'inventory'
-                          ? 'bg-purple-400'
-                          : 'bg-white'
+                            ? 'bg-blue-400'
+                            : act.type === 'picker'
+                              ? 'bg-emerald-400'
+                              : act.type === 'inventory'
+                                ? 'bg-purple-400'
+                                : 'bg-white'
                       )}
                     />
                     <div className="space-y-0.5">

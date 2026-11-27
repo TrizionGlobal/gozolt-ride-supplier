@@ -49,7 +49,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
+import { cn, capitalizeWords } from '@/lib/utils';
 import {
   foodGrocerySupplierService,
   SupplierCategory,
@@ -117,11 +117,14 @@ export default function RestaurantFoodItemsPage() {
 
   // Dynamic Food Items Catalog loaded from backend
   const [items, setItems] = useState<FoodItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Load from backend on mount
   useEffect(() => {
     async function loadBackendData() {
       try {
+        setIsLoading(true);
         const res = await foodGrocerySupplierService.getMenu();
         if (res) {
           if (res.categories) {
@@ -176,6 +179,8 @@ export default function RestaurantFoodItemsPage() {
         }
       } catch (err) {
         console.warn('Backend food items load fallback:', err);
+      } finally {
+        setIsLoading(false);
       }
     }
     loadBackendData();
@@ -538,26 +543,29 @@ export default function RestaurantFoodItemsPage() {
   const handleConfirmDelete = async () => {
     if (!deletingItem) return;
     const itemToDelete = deletingItem;
-
-    setItems((prev) => prev.filter((i) => i.id !== itemToDelete.id));
-    setIsDeleteOpen(false);
-    setDeletingItem(null);
+    setIsDeleting(true);
 
     try {
       const res = await foodGrocerySupplierService.deleteItem(itemToDelete.id);
+      setItems((prev) => prev.filter((i) => i.id !== itemToDelete.id));
+      setIsDeleteOpen(false);
+      setDeletingItem(null);
       if (res?.softDeleted) {
-        toast.info('Item Safely Deactivated', {
-          description: res.message || `Preserved historical order accounting for "${itemToDelete.name}".`,
+        toast.info('Dish Deactivated', {
+          description: res.message || `"${itemToDelete.name}" has been deactivated.`,
         });
         return;
       }
-    } catch (err) {
-      console.warn('Backend food item delete fallback:', err);
+      toast.success('Dish Deleted', {
+        description: `"${itemToDelete.name}" has been deleted.`,
+      });
+    } catch (err: any) {
+      toast.error('Failed to delete dish', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
+    } finally {
+      setIsDeleting(false);
     }
-
-    toast.success('Food Item Deleted', {
-      description: `"${itemToDelete.name}" has been removed from catalog.`,
-    });
   };
 
   const handleRemoveGalleryImage = (index: number) => {
@@ -620,42 +628,32 @@ export default function RestaurantFoodItemsPage() {
       };
 
       if (formMode === 'ADD') {
+        const created = await foodGrocerySupplierService.createItem(payload);
         const newItem: FoodItem = {
           ...payload,
-          id: `dish-${Date.now()}`,
+          id: created?.id || `dish-${Date.now()}`,
         };
-
         setItems((prev) => [newItem, ...prev]);
 
-        try {
-          const created = await foodGrocerySupplierService.createItem(payload);
-          if (created?.id) {
-            setItems((prev) => prev.map((i) => (i.id === newItem.id ? { ...i, id: created.id } : i)));
-          }
-        } catch (err) {
-          console.warn('Backend item create sync fallback:', err);
-        }
-
-        toast.success(isDraft ? 'Dish Draft Saved' : 'Dish Created Live', {
+        toast.success(isDraft ? 'Dish Draft Saved' : 'Dish Created', {
           description: `"${newItem.name}" added to ${matchedCat?.name}.`,
         });
       } else if (editingItemId) {
+        await foodGrocerySupplierService.updateItem(editingItemId, payload);
         setItems((prev) =>
           prev.map((it) => (it.id === editingItemId ? { ...it, ...payload, id: editingItemId } : it))
         );
 
-        try {
-          await foodGrocerySupplierService.updateItem(editingItemId, payload);
-        } catch (err) {
-          console.warn('Backend item update sync fallback:', err);
-        }
-
-        toast.success('Food Item Updated', {
-          description: `Changes to "${formName}" saved successfully.`,
+        toast.success('Dish Updated', {
+          description: `"${formName.trim()}" has been updated.`,
         });
       }
 
       setIsFormOpen(false);
+    } catch (err: any) {
+      toast.error(formMode === 'ADD' ? 'Failed to create dish' : 'Failed to update dish', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -689,7 +687,33 @@ export default function RestaurantFoodItemsPage() {
     }
   };
 
-  return (
+  return isLoading ? (
+    <div className="space-y-6 pb-20 animate-in fade-in duration-500">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-5">
+        <div className="space-y-2">
+          <div className="h-8 w-56 bg-white/10 animate-pulse rounded-md" />
+          <div className="h-3.5 w-80 bg-white/5 animate-pulse rounded-md" />
+        </div>
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 w-28 bg-white/5 animate-pulse rounded-xl" />
+          <div className="h-9 w-20 bg-white/5 animate-pulse rounded-xl" />
+          <div className="h-9 w-28 bg-white/10 animate-pulse rounded-xl" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        {[...Array(8)].map((_, i) => (
+          <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] overflow-hidden">
+            <div className="h-40 w-full bg-white/5 animate-pulse" />
+            <div className="p-4 space-y-2.5">
+              <div className="h-4 w-36 bg-white/10 animate-pulse rounded-md" />
+              <div className="h-3 w-full bg-white/5 animate-pulse rounded-md" />
+              <div className="h-8 w-full bg-white/5 animate-pulse rounded-lg mt-2" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : (
     <div className="space-y-6 pb-20">
       {/* ──────────────────────────────────────────────────────────────────────────
           TOP BAR & PUBLISH STATUS
@@ -1143,7 +1167,7 @@ export default function RestaurantFoodItemsPage() {
                   <Input
                     placeholder="Enter Food Item Name"
                     value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
+                    onChange={(e) => setFormName(capitalizeWords(e.target.value))}
                     className="mt-1 border-white/10 bg-[#18181B] text-xs text-white capitalize"
                   />
                 </div>
@@ -1667,16 +1691,6 @@ export default function RestaurantFoodItemsPage() {
                   <Plus className="h-3.5 w-3.5 mr-1" />
                   Add Variant to Dish
                 </Button>
-              </div>
-
-              <div className="pt-2 flex justify-between items-center text-xs text-zinc-400">
-                <span>Want dedicated variant controls?</span>
-                <Link
-                  href={`/restaurants/menu/variants?item=${variantManagerItem.id}`}
-                  className="text-[#FCD223] font-bold hover:underline flex items-center gap-1"
-                >
-                  Open in Dedicated Variants Page <ExternalLink className="h-3 w-3" />
-                </Link>
               </div>
             </div>
           )}

@@ -71,31 +71,25 @@ export default function RestaurantReviewsPage() {
   useEffect(() => {
     async function loadReviews() {
       try {
-        const completed = await foodGrocerySupplierService.getOrders('completed');
-        if (Array.isArray(completed)) {
-          const list: CustomerReview[] = [];
-          completed.forEach((o: any) => {
-            if (o.rating || o.orderRating) {
-              const r = o.rating || o.orderRating;
-              list.push({
-                id: r.id || o.id,
-                customerName: o.customerName || 'Customer',
-                isVerifiedBuyer: true,
-                orderNumber: o.formattedBookingId || `#GZ-${o.id.slice(0, 6)}`,
-                orderItems: (o.items || []).map((it: any) => `${it.quantity}x ${it.name}`),
-                orderTotal: o.totalAmount,
-                rating: Number(r.rating || r.score || 5),
-                reviewTitle: r.title || 'Verified Order',
-                reviewComment: r.comment || r.feedback || 'Great food and fast delivery!',
-                reviewDate: new Date(r.createdAt || o.createdAt).toLocaleDateString([], {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                }),
-                responseStatus: 'NEEDS_REPLY',
-              });
-            }
-          });
+        const res = await foodGrocerySupplierService.getReviews();
+        if (res?.reviews) {
+          const list: CustomerReview[] = res.reviews.map((r) => ({
+            id: r.id,
+            customerName: r.customerName || 'Customer',
+            isVerifiedBuyer: r.isVerifiedBuyer ?? true,
+            orderNumber: r.orderNumber,
+            orderItems: r.orderItems || [],
+            orderTotal: Number(r.orderTotal ?? 0),
+            rating: Number(r.rating ?? 0),
+            reviewTitle: r.reviewTitle || 'Verified Order',
+            reviewComment: r.reviewComment || '',
+            reviewDate: new Date(r.reviewDate).toLocaleDateString([], {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            }),
+            responseStatus: 'NEEDS_REPLY',
+          }));
           setReviews(list);
         }
       } catch (err) {
@@ -147,7 +141,30 @@ export default function RestaurantReviewsPage() {
     return true;
   });
 
-  return (
+  return isLoading ? (
+    <div className="space-y-6 pb-24 w-full animate-in fade-in duration-500">
+      <div className="border-b border-white/10 pb-5 space-y-2">
+        <div className="h-8 w-56 bg-white/10 animate-pulse rounded-md" />
+        <div className="h-3.5 w-80 bg-white/5 animate-pulse rounded-md" />
+      </div>
+      <div className="rounded-2xl border border-white/10 bg-[#121214] p-6 space-y-6">
+        <div className="h-5 w-48 bg-white/10 animate-pulse rounded-md" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-4 h-44 rounded-2xl bg-white/5 animate-pulse" />
+          <div className="lg:col-span-5 space-y-3">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="h-3 w-full bg-white/5 animate-pulse rounded-full" />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="space-y-4">
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="h-32 rounded-2xl border border-white/10 bg-[#121214] animate-pulse" />
+        ))}
+      </div>
+    </div>
+  ) : (
     <div className="space-y-6 pb-24 w-full">
       {/* ──────────────────────────────────────────────────────────────────────────
           HEADER & CONTEXT
@@ -185,7 +202,7 @@ export default function RestaurantReviewsPage() {
           </div>
 
           <Badge className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs font-bold py-1 px-3">
-            Top Rated Restaurant (Top 5% in Malta)
+            {TOTAL_REVIEWS_COUNT > 0 ? '100% Verified Diners' : 'New Store'}
           </Badge>
         </div>
 
@@ -214,7 +231,7 @@ export default function RestaurantReviewsPage() {
                 {TOTAL_REVIEWS_COUNT.toLocaleString()} Total Reviews
               </p>
               <p className="text-[11px] text-zinc-400 mt-0.5">
-                98.4% of reviewers recommend this restaurant
+                {TOTAL_REVIEWS_COUNT > 0 ? 'Based on verified delivery orders' : 'No reviews yet — default 5.0 rating'}
               </p>
             </div>
           </div>

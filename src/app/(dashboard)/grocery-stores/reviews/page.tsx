@@ -50,31 +50,27 @@ export default function GroceryReviewsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRating, setSelectedRating] = useState<number | 'ALL'>('ALL');
   const [viewingReview, setViewingReview] = useState<GroceryCustomerReview | null>(null);
+  const [storeDefaultRating, setStoreDefaultRating] = useState<number>(5.0);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     async function loadReviews() {
       try {
-        const completed = await foodGrocerySupplierService.getOrders('completed');
-        if (Array.isArray(completed)) {
-          const list: GroceryCustomerReview[] = [];
-          completed.forEach((o: any) => {
-            if (o.rating || o.orderRating) {
-              const r = o.rating || o.orderRating;
-              list.push({
-                id: r.id || o.id,
-                customerName: o.customerName || 'Verified Shopper',
-                isVerifiedBuyer: true,
-                orderNumber: o.formattedBookingId || `#GZ-${o.id.slice(0, 6)}`,
-                orderItems: (o.items || []).map((it: any) => `${it.quantity}x ${it.name}`),
-                orderTotal: o.totalAmount,
-                rating: Number(r.rating || r.businessRating || 5),
-                reviewTitle: r.title || 'Supermarket Order Feedback',
-                reviewComment: r.comment || r.feedback || 'Fresh products and prompt delivery.',
-                reviewDate: new Date(r.createdAt || o.createdAt).toLocaleDateString(),
-              });
-            }
-          });
+        const res = await foodGrocerySupplierService.getReviews();
+        if (res) {
+          setStoreDefaultRating(Number(res.averageRating || 5.0));
+          const list: GroceryCustomerReview[] = (res.reviews || []).map((r) => ({
+            id: r.id,
+            customerName: r.customerName || 'Verified Shopper',
+            isVerifiedBuyer: r.isVerifiedBuyer ?? true,
+            orderNumber: r.orderNumber,
+            orderItems: r.orderItems || [],
+            orderTotal: Number(r.orderTotal ?? 0),
+            rating: Number(r.rating ?? 0),
+            reviewTitle: r.reviewTitle || 'Order Rating',
+            reviewComment: r.reviewComment || '',
+            reviewDate: new Date(r.reviewDate).toLocaleDateString(),
+          }));
           setReviews(list);
         }
       } catch (err) {
@@ -91,14 +87,12 @@ export default function GroceryReviewsPage() {
   const averageRating =
     totalReviewsCount > 0
       ? (reviews.reduce((sum, r) => sum + r.rating, 0) / totalReviewsCount).toFixed(1)
-      : '5.0';
+      : storeDefaultRating.toFixed(1);
   const starDistribution = [5, 4, 3, 2, 1].map((stars) => {
     const count = reviews.filter((r) => Math.round(r.rating) === stars).length;
     const pct =
       totalReviewsCount > 0
         ? Math.round((count / totalReviewsCount) * 100)
-        : stars === 5
-        ? 100
         : 0;
     return { stars, pct, count };
   });
@@ -114,6 +108,26 @@ export default function GroceryReviewsPage() {
     const matchesRating = selectedRating === 'ALL' || rev.rating === selectedRating;
     return matchesSearch && matchesRating;
   });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6 pb-20 animate-in fade-in duration-500">
+        <div className="border-b border-white/10 pb-5 space-y-2">
+          <div className="h-3.5 w-40 bg-white/5 animate-pulse rounded-md" />
+          <div className="h-8 w-72 bg-white/10 animate-pulse rounded-md" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-white/10 bg-[#121214] p-6 h-44 animate-pulse" />
+          <div className="md:col-span-2 rounded-2xl border border-white/10 bg-[#121214] p-6 h-44 animate-pulse" />
+        </div>
+        <div className="space-y-3">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] p-5 h-28 animate-pulse" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-20">

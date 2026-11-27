@@ -29,7 +29,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
+import { cn, capitalizeWords } from '@/lib/utils';
 
 export interface FoodAddon {
   id: string;
@@ -48,9 +48,11 @@ export default function RestaurantAddonsPage() {
   const [addons, setAddons] = useState<FoodAddon[]>([]);
   const [selectedFoodItemId, setSelectedFoodItemId] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
 
   const loadAddons = async () => {
     try {
+      setIsLoading(true);
       const res = await foodGrocerySupplierService.getMenu();
       if (res && res.items) {
         setAvailableFoodItems(
@@ -87,6 +89,8 @@ export default function RestaurantAddonsPage() {
       }
     } catch (err) {
       console.warn('Failed to load menu addons:', err);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -428,7 +432,22 @@ export default function RestaurantAddonsPage() {
     }
   };
 
-  return (
+  return isLoading ? (
+    <div className="space-y-6 pb-20 animate-in fade-in duration-500">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-5">
+        <div className="space-y-2">
+          <div className="h-8 w-44 bg-white/10 animate-pulse rounded-md" />
+          <div className="h-3.5 w-72 bg-white/5 animate-pulse rounded-md" />
+        </div>
+        <div className="h-9 w-28 bg-white/10 animate-pulse rounded-xl" />
+      </div>
+      <div className="rounded-2xl border border-white/10 bg-[#121214] p-5 space-y-3">
+        {[...Array(4)].map((_, i) => (
+          <div key={i} className="h-14 w-full bg-white/5 animate-pulse rounded-xl" />
+        ))}
+      </div>
+    </div>
+  ) : (
     <div className="space-y-6 pb-20">
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-xs text-zinc-400">
@@ -790,7 +809,9 @@ export default function RestaurantAddonsPage() {
                         <Input
                           placeholder="Enter Add-on Name"
                           value={row.name}
-                          onChange={(e) => handleUpdateRow(idx, 'name', e.target.value)}
+                          onChange={(e) =>
+                            handleUpdateRow(idx, 'name', capitalizeWords(e.target.value))
+                          }
                           className="border-white/10 bg-[#18181B] text-xs placeholder:text-[10px] sm:placeholder:text-[11px] placeholder:text-zinc-500 text-white capitalize h-9"
                         />
                       </div>

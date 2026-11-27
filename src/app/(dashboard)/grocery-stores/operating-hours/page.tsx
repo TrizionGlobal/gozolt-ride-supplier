@@ -84,6 +84,7 @@ const DEFAULT_SUPERMARKET_HOURS: GroceryDaySchedule[] = [
 
 export default function GroceryOperatingHoursPage() {
   const [schedule, setSchedule] = useState<GroceryDaySchedule[]>(DEFAULT_SUPERMARKET_HOURS);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   // Temporary Supermarket Restock Pause / Snooze
@@ -107,6 +108,8 @@ export default function GroceryOperatingHoursPage() {
         }
       } catch (err) {
         console.error('Failed to load profile status for supermarket operating hours:', err);
+      } finally {
+        setIsLoading(false);
       }
     }
     loadHoursAndStatus();
@@ -187,8 +190,8 @@ export default function GroceryOperatingHoursPage() {
         status: isSnoozed ? 'BUSY' : 'OPEN',
         operatingHours: schedule,
       });
-      toast.success('Operating Hours Saved & Synced', {
-        description: 'Customer app ordering schedule updated across the GOZOLT network.',
+      toast.success('Operating Hours Updated', {
+        description: 'Store schedule has been saved.',
       });
     } catch {
       toast.success('Operating Hours Saved', {
@@ -223,6 +226,28 @@ export default function GroceryOperatingHoursPage() {
       description: 'Shoppers can place mobile delivery orders immediately.',
     });
   };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6 pb-20 animate-in fade-in duration-500">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-white/10 pb-5">
+          <div className="space-y-2">
+            <div className="h-3.5 w-40 bg-white/5 animate-pulse rounded-md" />
+            <div className="h-8 w-64 bg-white/10 animate-pulse rounded-md" />
+          </div>
+          <div className="h-9 w-36 bg-white/10 animate-pulse rounded-xl" />
+        </div>
+        <div className="space-y-3">
+          {[...Array(7)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] p-5 flex items-center justify-between">
+              <div className="h-5 w-32 bg-white/10 animate-pulse rounded-md" />
+              <div className="h-8 w-48 bg-white/5 animate-pulse rounded-xl" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-20">

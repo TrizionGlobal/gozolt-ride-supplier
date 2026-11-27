@@ -64,42 +64,53 @@ export default function RestaurantAnalyticsPage() {
   const [hoveredRevenueIndex, setHoveredRevenueIndex] = useState<number | null>(null);
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
 
-  const [profileData, setProfileData] = useState<any>(null);
-  const [orders, setOrders] = useState<any[]>([]);
+  const [analyticsData, setAnalyticsData] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     async function loadStats() {
       try {
-        const [p, o] = await Promise.all([
-          foodGrocerySupplierService.getProfile(),
-          foodGrocerySupplierService.getOrders('completed'),
-        ]);
-        setProfileData(p);
-        setOrders(Array.isArray(o) ? o : []);
+        setIsLoading(true);
+        const res = await foodGrocerySupplierService.getAnalytics(dateRange);
+        if (active) {
+          setAnalyticsData(res);
+        }
       } catch (err) {
         console.error('Failed to load restaurant analytics:', err);
+      } finally {
+        if (active) setIsLoading(false);
       }
     }
     loadStats();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [dateRange]);
+
+  const profileData = analyticsData;
+  const orders: any[] = useMemo(() => analyticsData?.orders ?? [], [analyticsData]);
 
   // ── Financial Data Model (Accurate Gross vs Net Calculations) ──
   const financialTotals = useMemo(() => {
     const gross =
-      profileData?.stats?.totalRevenue ||
+      Number(analyticsData?.financials?.grossSales ?? analyticsData?.stats?.totalRevenue ?? 0) ||
       orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0) ||
       0;
-    const totalOrd = profileData?.stats?.totalOrders || orders.length || 0;
-    const completedOrd = orders.filter((o) => o.status === 'COMPLETED').length || totalOrd;
-    const cancelledOrd = orders.filter((o) => o.status === 'CANCELLED').length;
-    const commission = Math.round(gross * 0.15 * 100) / 100;
-    const netPayout = Math.round((gross - commission) * 100) / 100;
+    const totalOrd =
+      Number(analyticsData?.financials?.totalOrders ?? analyticsData?.stats?.totalOrders ?? orders.length) || 0;
+    const completedOrd =
+      Number(analyticsData?.financials?.completedOrders ?? orders.filter((o) => o.status === 'COMPLETED').length) || totalOrd;
+    const cancelledOrd =
+      Number(analyticsData?.financials?.cancelledOrders ?? orders.filter((o) => o.status === 'CANCELLED').length) || 0;
+    const commission = 0;
+    const netPayout = Math.round(gross * 100) / 100;
     const aov = totalOrd > 0 ? Math.round((gross / totalOrd) * 100) / 100 : 0;
     const cancelRate = totalOrd > 0 ? `${((cancelledOrd / totalOrd) * 100).toFixed(1)}%` : '0.0%';
 
     return {
       grossSales: gross,
-      platformCommissionRate: 0.15, // 15%
+      platformCommissionRate: 0,
       platformCommission: commission,
       netRestaurantPayout: netPayout,
       totalOrders: totalOrd,
@@ -107,12 +118,12 @@ export default function RestaurantAnalyticsPage() {
       cancelledOrders: cancelledOrd,
       cancellationRate: cancelRate,
       averageOrderValue: aov,
-      avgPrepTimeMins: 14.5,
-      avgAcceptanceSeconds: 38,
-      delayedOrdersCount: 0,
-      delayedOrdersRate: '0.0%',
+      avgPrepTimeMins: Number(analyticsData?.financials?.avgPrepTimeMins ?? 14.5),
+      avgAcceptanceSeconds: Number(analyticsData?.financials?.avgAcceptanceSeconds ?? 38),
+      delayedOrdersCount: Number(analyticsData?.financials?.delayedOrdersCount ?? 0),
+      delayedOrdersRate: analyticsData?.financials?.delayedOrdersRate ?? '0.0%',
     };
-  }, [profileData, orders]);
+  }, [analyticsData, orders]);
 
   // User App Delivery Fulfillment (100% Mobile App Orders)
   const userAppFulfillment = useMemo(
@@ -300,7 +311,42 @@ export default function RestaurantAnalyticsPage() {
     setIsPdfModalOpen(true);
   };
 
-  return (
+  return isLoading ? (
+    <div className="space-y-6 pb-24 w-full animate-in fade-in duration-500">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-white/10 pb-5">
+        <div className="space-y-2">
+          <div className="h-7 w-56 bg-white/10 animate-pulse rounded-md" />
+          <div className="h-3.5 w-80 bg-white/5 animate-pulse rounded-md" />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="h-9 w-52 bg-white/5 animate-pulse rounded-xl" />
+          <div className="h-9 w-20 bg-white/10 animate-pulse rounded-xl" />
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-[#121214] p-5 space-y-4">
+        <div className="h-5 w-64 bg-white/10 animate-pulse rounded-md" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="rounded-xl border border-white/5 bg-[#18181B] p-4 space-y-2">
+              <div className="h-3 w-24 bg-white/10 animate-pulse rounded-md" />
+              <div className="h-7 w-20 bg-white/10 animate-pulse rounded-md" />
+              <div className="h-3 w-28 bg-white/5 animate-pulse rounded-md" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {[...Array(2)].map((_, i) => (
+          <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] p-5 h-64">
+            <div className="h-5 w-48 bg-white/10 animate-pulse rounded-md mb-4" />
+            <div className="h-44 w-full bg-white/5 animate-pulse rounded-xl" />
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : (
     <div className="space-y-7 pb-24 w-full print:p-0 print:space-y-4">
       {/* ──────────────────────────────────────────────────────────────────────────
           SCREEN 44 CONTROLS: HEADER, DATE RANGE, EXPORT ACTIONS
@@ -346,7 +392,7 @@ export default function RestaurantAnalyticsPage() {
             ))}
           </div>
 
-          {/* Screen 44 Export Actions: CSV, PDF, Print */}
+          {/* Export Action: CSV */}
           <div className="flex items-center gap-1.5">
             <Button
               size="sm"
@@ -357,27 +403,6 @@ export default function RestaurantAnalyticsPage() {
             >
               <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5 text-emerald-400" />
               CSV
-            </Button>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleOpenPdfModal}
-              className="border-white/10 bg-white/5 text-xs text-zinc-300 hover:text-white cursor-pointer"
-              title="Export Formal PDF Statement"
-            >
-              <FileText className="mr-1.5 h-3.5 w-3.5 text-blue-400" />
-              PDF
-            </Button>
-
-            <Button
-              size="sm"
-              onClick={handlePrint}
-              className="bg-[#FCD223] text-black font-bold hover:bg-[#FCD223]/90 text-xs shadow-md shadow-[#FCD223]/10 cursor-pointer"
-              title="Print Current Analytics Report"
-            >
-              <Printer className="mr-1.5 h-3.5 w-3.5" />
-              Print
             </Button>
           </div>
         </div>
@@ -427,12 +452,12 @@ export default function RestaurantAnalyticsPage() {
 
           <div className="rounded-xl border border-white/5 bg-[#18181B] p-4 space-y-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-              Platform Fee (15%)
+              Platform Fee (0%)
             </span>
             <p className="text-xl font-black text-blue-400 font-mono">
-              -€{financialTotals.platformCommission.toFixed(2)}
+              €{financialTotals.platformCommission.toFixed(2)}
             </p>
-            <p className="text-[10px] text-zinc-500">Gozolt marketplace service</p>
+            <p className="text-[10px] text-zinc-500">Zero commission on restaurant orders</p>
           </div>
 
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-1">

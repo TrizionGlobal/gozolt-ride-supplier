@@ -287,11 +287,11 @@ function GroceryVariantsContent() {
         isAvailable: newVar.isAvailable,
       });
       await loadVariants();
-      toast.success('Pack Variant Added', {
+      toast.success('Pack Variant Created', {
         description: `"${newVar.name}" created at €${newVar.price.toFixed(2)}.`,
       });
     } catch (err: any) {
-      toast.error('Failed to add pack variant', {
+      toast.error('Failed to create pack variant', {
         description: err?.response?.data?.message || 'Please try again.',
       });
     }
@@ -335,7 +335,7 @@ function GroceryVariantsContent() {
       });
       await loadVariants();
       toast.success('Pack Variant Updated', {
-        description: `Saved changes for "${updated.name}".`,
+        description: `"${updated.name}" has been updated.`,
       });
     } catch (err: any) {
       toast.error('Failed to update variant', {
@@ -351,7 +351,7 @@ function GroceryVariantsContent() {
     try {
       await foodGrocerySupplierService.deleteVariant(selectedVariant.productId, selectedVariant.id);
       await loadVariants();
-      toast.success('Pack Variant Removed', {
+      toast.success('Pack Variant Deleted', {
         description: `"${selectedVariant.name}" has been deleted.`,
       });
     } catch (err: any) {

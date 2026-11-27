@@ -43,7 +43,7 @@ export function ProfileDropdown() {
           )}
         </div>
         <div className="hidden sm:flex items-center gap-2">
-          <span className="text-sm font-medium text-white leading-tight">{user?.companyName || 'Malta Taxis Ltd'}</span>
+          <span className="text-sm font-medium text-white leading-tight capitalize">{user?.companyName || 'Malta Taxis Ltd'}</span>
           <ChevronDown className={`h-4 w-4 text-[#A1A1AA] transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
         </div>
       </button>
@@ -51,7 +51,7 @@ export function ProfileDropdown() {
       {isOpen && (
         <div className="absolute right-0 mt-3 w-64 rounded-xl border border-[#27272A] bg-[#111111] shadow-2xl z-50 overflow-hidden py-1">
           <div className="px-4 py-3 border-b border-[#27272A] bg-[#0A0A0A]">
-            <p className="text-sm font-semibold text-white truncate">{user?.companyName || 'Malta Taxis Ltd'}</p>
+            <p className="text-sm font-semibold text-white truncate capitalize">{user?.companyName || 'Malta Taxis Ltd'}</p>
             <p className="text-xs text-[#71717A] truncate mt-0.5">{user?.email || 'admin@maltataxis.com'}</p>
           </div>
 

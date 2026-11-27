@@ -118,12 +118,11 @@ export function Sidebar() {
               isActive = false;
             }
 
-            // Prevent "Food Items" (/restaurants/menu) from being active when in Categories, Addons, Variants
+            // Prevent "Food Items" (/restaurants/menu) from being active when in Categories or Addons
             if (
               item.href === '/restaurants/menu' &&
               (pathname.startsWith('/restaurants/menu/categories') ||
-                pathname.startsWith('/restaurants/menu/addons') ||
-                pathname.startsWith('/restaurants/menu/variants'))
+                pathname.startsWith('/restaurants/menu/addons'))
             ) {
               isActive = false;
             }

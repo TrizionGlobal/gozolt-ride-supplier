@@ -122,7 +122,6 @@ export default function RestaurantOrdersPage() {
   useEffect(() => {
     setIsLoading(true);
     loadOrders();
-    const interval = setInterval(() => loadOrders(), 6000);
 
     const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
     try {
@@ -145,7 +144,7 @@ export default function RestaurantOrdersPage() {
 
       socket.on('order:new', (order: any) => {
         playKitchenChime();
-        toast.info('New Incoming Order!', {
+        toast.info('New Order Received', {
           description: `Order #${order?.formattedBookingId || ''} received.`,
         });
         loadOrders();
@@ -160,12 +159,11 @@ export default function RestaurantOrdersPage() {
       });
 
       return () => {
-        clearInterval(interval);
         socket.disconnect();
         socketRef.current = null;
       };
     } catch {
-      return () => clearInterval(interval);
+      return undefined;
     }
   }, [soundEnabled]);
 
@@ -173,10 +171,14 @@ export default function RestaurantOrdersPage() {
     setActionLoading(orderId);
     try {
       await foodGrocerySupplierService.acceptOrder(orderId);
-      toast.success('Order accepted! Moved to preparation.');
+      toast.success('Order Accepted', {
+        description: 'Order moved to preparation.',
+      });
       await loadOrders();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to accept order');
+      toast.error('Failed to accept order', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     } finally {
       setActionLoading(null);
     }
@@ -187,13 +189,19 @@ export default function RestaurantOrdersPage() {
     try {
       await foodGrocerySupplierService.updatePreparation(orderId, stage);
       toast.success(
-        stage === 'ready'
-          ? 'Order marked ready for delivery driver pickup!'
-          : 'Order sent to kitchen for cooking.'
+        stage === 'ready' ? 'Order Ready for Pickup' : 'Order Preparing',
+        {
+          description:
+            stage === 'ready'
+              ? 'Courier notified for pickup.'
+              : 'Order sent to kitchen for preparation.',
+        }
       );
       await loadOrders();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to update order');
+      toast.error('Failed to update order', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
     } finally {
       setActionLoading(null);
     }

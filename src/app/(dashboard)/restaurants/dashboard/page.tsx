@@ -32,42 +32,47 @@ import {
   Check,
   Flame,
   UserCheck,
+  Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   foodGrocerySupplierService,
-  type SupplierProfileResponse,
-  type SupplierOrder,
 } from '@/services/food-grocery-supplier/food-grocery-supplier.service';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export default function RestaurantDashboardPage() {
-  const [data, setData] = useState<SupplierProfileResponse | null>(null);
-  const [activeOrders, setActiveOrders] = useState<SupplierOrder[]>([]);
-  const [completedOrders, setCompletedOrders] = useState<SupplierOrder[]>([]);
+  const [dashboard, setDashboard] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Filters state
-  const [dateFilter, setDateFilter] = useState<'today' | 'week' | 'month' | 'custom'>('today');
+  const [dateFilter, setDateFilter] = useState<'today' | 'week' | 'month'>('today');
   const [hoveredChartIndex, setHoveredChartIndex] = useState<number | null>(null);
 
   // Stock alert state for Low Availability Items
-  const [lowStockItems, setLowStockItems] = useState<{ id: string; name: string; category: string; portionsLeft: number; price: number; outOfStock: boolean }[]>([]);
+  const [lowStockItems, setLowStockItems] = useState<
+    { id: string; name: string; category: string; portionsLeft: number; price: number; outOfStock: boolean }[]
+  >([]);
+  const [togglingItemId, setTogglingItemId] = useState<string | null>(null);
 
-  const loadData = async () => {
+  const loadData = async (range: 'today' | 'week' | 'month' = dateFilter) => {
     try {
       setIsRefreshing(true);
-      const [profile, active, completed] = await Promise.all([
-        foodGrocerySupplierService.getProfile(),
-        foodGrocerySupplierService.getOrders('active'),
-        foodGrocerySupplierService.getOrders('completed'),
-      ]);
-      setData(profile);
-      setActiveOrders(Array.isArray(active) ? active : []);
-      setCompletedOrders(Array.isArray(completed) ? completed : []);
+      const res = await foodGrocerySupplierService.getDashboard(range);
+      setDashboard(res);
+      const rawLow = Array.isArray(res?.lowStockItems) ? res.lowStockItems : [];
+      setLowStockItems(
+        rawLow.map((item: any) => ({
+          id: item.id,
+          name: item.name,
+          category: item.aisle || item.category || 'Kitchen',
+          portionsLeft: Number(item.unitsLeft ?? item.portionsLeft ?? 0),
+          price: Number(item.price ?? 0),
+          outOfStock: Boolean(item.outOfStock),
+        }))
+      );
     } catch (err) {
       console.error('Failed to load restaurant dashboard:', err);
     } finally {
@@ -77,18 +82,27 @@ export default function RestaurantDashboardPage() {
   };
 
   useEffect(() => {
-    loadData();
-    const interval = setInterval(loadData, 12000);
-    return () => clearInterval(interval);
-  }, []);
+    loadData(dateFilter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateFilter]);
 
-  const restaurantName = data?.business?.name || 'Restaurant Partner';
+  const restaurantName = dashboard?.business?.name || 'Restaurant Partner';
+
+  const activeOrders: any[] = useMemo(() => dashboard?.activeOrders ?? [], [dashboard]);
+  const completedOrders: any[] = useMemo(() => dashboard?.completedOrders ?? [], [dashboard]);
+
+  const totalOrdersCount = Number(dashboard?.stats?.totalOrdersCount ?? activeOrders.length + completedOrders.length);
+  const grossSales = Number(dashboard?.stats?.grossSales ?? 0);
+  const avgOrderValue = Number(dashboard?.stats?.avgBasketSize ?? (totalOrdersCount > 0 ? grossSales / totalOrdersCount : 0));
+  const activeOrdersCount = Number(dashboard?.stats?.activeOrdersCount ?? activeOrders.length);
+  const restaurantRating = Number(dashboard?.business?.rating || 5.0);
+  const restaurantRatingCount = Number(dashboard?.business?.ratingCount ?? 0);
 
   // Export report function
   const handleExportReport = () => {
-    const totalRev = (data?.stats?.totalRevenue ?? activeOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0)).toFixed(2);
-    const totalCount = data?.stats?.totalOrders ?? (activeOrders.length + completedOrders.length);
-    const avgOrderVal = totalCount > 0 ? (Number(totalRev) / totalCount).toFixed(2) : '0.00';
+    const totalRev = grossSales.toFixed(2);
+    const totalCount = totalOrdersCount;
+    const avgOrderVal = avgOrderValue.toFixed(2);
 
     const csvContent =
       'data:text/csv;charset=utf-8,' +
@@ -96,8 +110,8 @@ export default function RestaurantDashboardPage() {
       `Total Orders,${totalCount},${dateFilter},Live\n` +
       `Total Revenue,€${totalRev},${dateFilter},Live\n` +
       `Average Order Value,€${avgOrderVal},${dateFilter},Live\n` +
-      `Pending Orders,${activeOrders.length},Realtime,Active\n` +
-      `Rating,${data?.business?.rating || '5.0'},All Time,${data?.business?.ratingCount || 0} reviews\n`;
+      `Pending Orders,${activeOrdersCount},Realtime,Active\n` +
+      `Rating,${restaurantRating.toFixed(1)},All Time,${restaurantRatingCount} reviews\n`;
 
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
@@ -106,25 +120,41 @@ export default function RestaurantDashboardPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success('Report exported successfully', {
-      description: `Downloaded summary for ${restaurantName} (${dateFilter.toUpperCase()})`,
+    toast.success('Report Exported', {
+      description: `Downloaded summary for ${restaurantName} (${dateFilter.toUpperCase()}).`,
     });
   };
 
-  const toggleStockStatus = (id: string) => {
-    setLowStockItems((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, outOfStock: !item.outOfStock } : item
-      )
-    );
-    toast.info('Kitchen inventory updated', {
-      description: 'Stock status has been synced with the Gozolt customer app.',
-    });
+  const toggleStockStatus = async (id: string) => {
+    const target = lowStockItems.find((item) => item.id === id);
+    if (!target) return;
+    const nextAvailable = target.outOfStock;
+    setTogglingItemId(id);
+    try {
+      await foodGrocerySupplierService.toggleAvailability(id, nextAvailable);
+      setLowStockItems((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, outOfStock: !nextAvailable } : item
+        )
+      );
+      toast.success('Dish Stock Updated', {
+        description: nextAvailable ? `"${target.name}" is now in stock.` : `"${target.name}" marked sold out.`,
+      });
+    } catch (err: any) {
+      toast.error('Failed to update stock status', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
+    } finally {
+      setTogglingItemId(null);
+    }
   };
 
-  // Orders chart data bucketed dynamically by hour from live orders
+  // Orders chart data bucketed dynamically from dashboard response
   const ordersChartData = useMemo(() => {
-    const slots = [
+    if (Array.isArray(dashboard?.ordersChartData) && dashboard.ordersChartData.length > 0) {
+      return dashboard.ordersChartData as Array<{ time: string; orders: number; revenue: number }>;
+    }
+    return [
       { time: '09:00', orders: 0, revenue: 0 },
       { time: '11:00', orders: 0, revenue: 0 },
       { time: '13:00', orders: 0, revenue: 0 },
@@ -133,22 +163,7 @@ export default function RestaurantDashboardPage() {
       { time: '19:00', orders: 0, revenue: 0 },
       { time: '21:00', orders: 0, revenue: 0 },
     ];
-    const all = [...activeOrders, ...completedOrders];
-    all.forEach((o) => {
-      const d = new Date(o.createdAt);
-      const hour = d.getHours();
-      let slotIdx = 0;
-      if (hour >= 20) slotIdx = 6;
-      else if (hour >= 18) slotIdx = 5;
-      else if (hour >= 16) slotIdx = 4;
-      else if (hour >= 14) slotIdx = 3;
-      else if (hour >= 12) slotIdx = 2;
-      else if (hour >= 10) slotIdx = 1;
-      slots[slotIdx].orders += 1;
-      slots[slotIdx].revenue += Number(o.totalAmount) || 0;
-    });
-    return slots;
-  }, [activeOrders, completedOrders]);
+  }, [dashboard]);
 
   const maxOrders = Math.max(1, ...ordersChartData.map((d) => d.orders));
   const maxRevenue = Math.max(1, ...ordersChartData.map((d) => d.revenue));
@@ -200,16 +215,16 @@ export default function RestaurantDashboardPage() {
   // Dynamically derive recent orders from activeOrders
   const recentOrders = useMemo(() => {
     return activeOrders.slice(0, 5).map((o) => {
-      const summary = o.items.map((it) => `${it.quantity}x ${it.name}`).join(', ');
+      const summary = (o.items || []).map((it: any) => `${it.quantity}x ${it.name}`).join(', ');
       return {
-        id: o.formattedBookingId || `#GZ-${o.id.slice(0, 6)}`,
-        customer: o.customerName || 'Customer',
-        phone: o.customerPhone || 'Not provided',
-        items: summary || 'Kitchen Order',
-        amount: o.totalAmount,
-        status: o.status,
-        time: new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        channel: o.driverName ? `Courier: ${o.driverName}` : 'App Delivery',
+        id: o.formattedBookingId || `#GZ-${String(o.id || '').slice(0, 6)}`,
+        customer: o.customerName || o.customer || 'Customer',
+        phone: o.customerPhone || o.phone || 'Not provided',
+        items: summary || o.itemsSummary || 'Kitchen Order',
+        amount: Number(o.totalAmount ?? o.amount ?? o.total ?? 0),
+        status: o.status || 'NEW',
+        time: o.createdAt ? new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : (o.time || ''),
+        channel: o.driverName ? `Courier: ${o.driverName}` : (o.channel || 'App Delivery'),
       };
     });
   }, [activeOrders]);
@@ -249,7 +264,56 @@ export default function RestaurantDashboardPage() {
     }));
   }, [activeOrders]);
 
-  return (
+  return isLoading ? (
+    <div className="space-y-6 pb-20 animate-in fade-in duration-500">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-white/10 pb-5">
+        <div className="space-y-2">
+          <div className="h-3.5 w-44 bg-white/5 animate-pulse rounded-md" />
+          <div className="h-8 w-64 bg-white/10 animate-pulse rounded-md" />
+          <div className="h-4 w-72 bg-white/5 animate-pulse rounded-md" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="h-9 w-48 bg-white/5 animate-pulse rounded-xl" />
+          <div className="h-9 w-24 bg-white/5 animate-pulse rounded-xl" />
+          <div className="h-9 w-32 bg-white/10 animate-pulse rounded-xl" />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[...Array(4)].map((_, i) => (
+          <div key={i} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#121214] p-3.5">
+            <div className="h-9 w-9 shrink-0 rounded-lg bg-white/10 animate-pulse" />
+            <div className="space-y-2 w-full">
+              <div className="h-3 w-24 bg-white/10 animate-pulse rounded-md" />
+              <div className="h-2.5 w-20 bg-white/5 animate-pulse rounded-md" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        {[...Array(5)].map((_, i) => (
+          <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="h-3 w-24 bg-white/10 animate-pulse rounded-md" />
+              <div className="h-8 w-8 bg-white/10 animate-pulse rounded-lg" />
+            </div>
+            <div className="h-7 w-20 bg-white/10 animate-pulse rounded-md" />
+            <div className="h-3 w-28 bg-white/5 animate-pulse rounded-md" />
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {[...Array(2)].map((_, i) => (
+          <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] p-5 h-[280px]">
+            <div className="h-5 w-48 bg-white/10 animate-pulse rounded-md mb-4" />
+            <div className="h-[200px] w-full bg-white/5 animate-pulse rounded-xl" />
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : (
     <div className="space-y-6 pb-20">
       {/* ──────────────────────────────────────────────────────────────────────────
           TOP SECTION: Welcome, Restaurant Name, Date Filter, Export
@@ -265,7 +329,7 @@ export default function RestaurantDashboardPage() {
               Kitchen Live • Accepting Orders
             </span>
           </div>
-          <h1 className="mt-1 text-2xl font-black text-white md:text-3xl flex items-center gap-3">
+          <h1 className="mt-1 text-2xl font-black text-white md:text-3xl flex items-center gap-3 capitalize">
             <Utensils className="h-7 w-7 text-[#FCD223]" />
             {restaurantName}
           </h1>
@@ -299,7 +363,7 @@ export default function RestaurantDashboardPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={loadData}
+            onClick={() => loadData(dateFilter)}
             disabled={isRefreshing}
             className="border-white/10 bg-[#121214] text-zinc-300 hover:text-white hover:bg-white/5"
           >
@@ -334,7 +398,7 @@ export default function RestaurantDashboardPage() {
               <p className="text-xs font-bold text-white group-hover:text-[#FCD223] transition-colors">
                 View All Orders
               </p>
-              <p className="text-[11px] text-zinc-400">Manage 6 active pipeline</p>
+              <p className="text-[11px] text-zinc-400">Manage {activeOrdersCount} active pipeline</p>
             </div>
           </div>
           <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-white transition-colors" />
@@ -409,12 +473,12 @@ export default function RestaurantDashboardPage() {
               <ShoppingBag className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-black text-white">142</p>
+          <p className="mt-2 text-2xl font-black text-white">{totalOrdersCount}</p>
           <div className="mt-2 flex items-center justify-between">
             <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-bold text-emerald-400">
-              <ArrowUpRight className="h-3 w-3" /> +18.4%
+              Live
             </span>
-            <span className="text-[10px] text-zinc-500">vs prev {dateFilter}</span>
+            <span className="text-[10px] text-zinc-500">Period: {dateFilter}</span>
           </div>
         </div>
 
@@ -428,12 +492,12 @@ export default function RestaurantDashboardPage() {
               <Wallet className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-black text-emerald-400">€3,485.50</p>
+          <p className="mt-2 text-2xl font-black text-emerald-400">€{grossSales.toFixed(2)}</p>
           <div className="mt-2 flex items-center justify-between">
             <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-bold text-emerald-400">
-              <ArrowUpRight className="h-3 w-3" /> +22.1%
+              Automatic payout
             </span>
-            <span className="text-[10px] text-zinc-500">vs prev {dateFilter}</span>
+            <span className="text-[10px] text-zinc-500">Period: {dateFilter}</span>
           </div>
         </div>
 
@@ -447,12 +511,12 @@ export default function RestaurantDashboardPage() {
               <Layers className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-black text-white">€24.55</p>
+          <p className="mt-2 text-2xl font-black text-white">€{avgOrderValue.toFixed(2)}</p>
           <div className="mt-2 flex items-center justify-between">
-            <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-bold text-emerald-400">
-              <ArrowUpRight className="h-3 w-3" /> +3.2%
+            <span className="inline-flex items-center gap-0.5 rounded-md bg-blue-500/10 px-1.5 py-0.5 text-[11px] font-bold text-blue-400">
+              Per order
             </span>
-            <span className="text-[10px] text-zinc-500">Target €22.00</span>
+            <span className="text-[10px] text-zinc-500">{totalOrdersCount} orders</span>
           </div>
         </div>
 
@@ -468,13 +532,13 @@ export default function RestaurantDashboardPage() {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <p className="text-2xl font-black text-amber-400">
-              {activeOrders.length > 0 ? activeOrders.length : 6}
+              {activeOrdersCount}
             </p>
             <span className="text-xs text-zinc-400">in kitchen</span>
           </div>
           <div className="mt-2 flex items-center justify-between">
             <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-bold text-amber-400">
-              4 Cooking • 2 Ready
+              {activeOrdersCount > 0 ? 'In Progress' : 'Idle'}
             </span>
             <span className="text-[10px] text-zinc-500">Live queue</span>
           </div>
@@ -491,14 +555,14 @@ export default function RestaurantDashboardPage() {
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <p className="text-2xl font-black text-white">4.9</p>
+            <p className="text-2xl font-black text-white">{restaurantRating.toFixed(1)}</p>
             <span className="text-xs text-zinc-400">/ 5.0</span>
           </div>
           <div className="mt-2 flex items-center justify-between">
             <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-bold text-emerald-400">
-              <ArrowUpRight className="h-3 w-3" /> +0.2
+              {restaurantRatingCount > 0 ? 'Verified' : 'New Store'}
             </span>
-            <span className="text-[10px] text-zinc-500">328 reviews</span>
+            <span className="text-[10px] text-zinc-500">{restaurantRatingCount} reviews</span>
           </div>
         </div>
       </div>
@@ -522,7 +586,7 @@ export default function RestaurantDashboardPage() {
               <p className="text-xs text-zinc-400">Order intake progression across daytime service</p>
             </div>
             <span className="text-xs font-bold text-[#FCD223] bg-[#FCD223]/10 px-2 py-0.5 rounded-md">
-              Peak: 42 Orders (19:00)
+              Total: {totalOrdersCount} Orders
             </span>
           </div>
 
@@ -619,7 +683,7 @@ export default function RestaurantDashboardPage() {
               <p className="text-xs text-zinc-400">Total EUR volume generated per meal period</p>
             </div>
             <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">
-              Total Today: €3,485.50
+              Total: €{grossSales.toFixed(2)}
             </span>
           </div>
 
@@ -677,7 +741,7 @@ export default function RestaurantDashboardPage() {
                 <Layers className="h-4 w-4 text-blue-400" />
                 Order Status Distribution
               </h2>
-              <p className="text-xs text-zinc-400">Current workflow breakdown across 47 active tickets</p>
+              <p className="text-xs text-zinc-400">Current workflow breakdown across {activeOrdersCount + completedOrders.length} tickets</p>
             </div>
             <Badge variant="outline" className="border-white/10 text-zinc-300 text-[10px]">
               Live KDS
@@ -746,7 +810,7 @@ export default function RestaurantDashboardPage() {
               </svg>
               {/* Doughnut Center Badge */}
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-2xl font-black text-white">47</span>
+                <span className="text-2xl font-black text-white">{activeOrdersCount + completedOrders.length}</span>
                 <span className="text-[10px] uppercase tracking-wider text-zinc-400">Tickets</span>
               </div>
             </div>
@@ -886,7 +950,7 @@ export default function RestaurantDashboardPage() {
                           <span className="text-[10px] text-zinc-500">{order.channel}</span>
                         </td>
                         <td className="py-3 text-right font-bold text-white">
-                          €{order.amount.toFixed(2)}
+                          €{Number(order.amount ?? 0).toFixed(2)}
                         </td>
                         <td className="py-3 text-center">
                           <span
@@ -965,14 +1029,16 @@ export default function RestaurantDashboardPage() {
 
                   <button
                     onClick={() => toggleStockStatus(item.id)}
+                    disabled={togglingItemId === item.id}
                     className={cn(
-                      'rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all',
+                      'rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all inline-flex items-center gap-1.5 disabled:opacity-60',
                       item.outOfStock
                         ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20'
                         : 'bg-red-500/10 text-red-400 border border-red-500/30 hover:bg-red-500/20'
                     )}
                   >
-                    {item.outOfStock ? 'Mark In Stock' : 'Mark Sold Out'}
+                    {togglingItemId === item.id && <Loader2 className="h-3 w-3 animate-spin" />}
+                    {togglingItemId === item.id ? 'Updating...' : item.outOfStock ? 'Mark In Stock' : 'Mark Sold Out'}
                   </button>
                 </div>
               ))}

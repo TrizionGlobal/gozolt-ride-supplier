@@ -109,6 +109,8 @@ function GroceryProductsContent() {
   const [stockFilter, setStockFilter] = useState<'ALL' | 'IN_STOCK' | 'OUT_OF_STOCK'>('ALL');
   const [viewMode, setViewMode] = useState<'GRID' | 'TABLE'>('GRID');
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Modal States
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -197,7 +199,7 @@ function GroceryProductsContent() {
           isVegan: it.isVegan || false,
           isGlutenFree: it.isGlutenFree || false,
           isVegetarian: Boolean(it.isVegetarian),
-          imageUrl: it.imageUrl || it.images?.[0] || 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=400&q=80',
+          imageUrl: it.imageUrl || it.images?.[0] || '',
         }));
         setProducts(mapped);
       } else {
@@ -306,11 +308,11 @@ function GroceryProductsContent() {
     try {
       await foodGrocerySupplierService.toggleProductAvailability(prod.id, newStatus);
       toast.success(
-        newStatus ? `"${prod.name}" marked IN STOCK` : `"${prod.name}" marked OUT OF STOCK`,
+        newStatus ? 'Product In Stock' : 'Product Out of Stock',
         {
           description: newStatus
-            ? 'Item is immediately available on the customer grocery app.'
-            : 'Item disabled from checkout to prevent unfulfillable orders.',
+            ? `"${prod.name}" is now in stock.`
+            : `"${prod.name}" is marked out of stock.`,
         }
       );
     } catch (err: any) {
@@ -360,18 +362,17 @@ function GroceryProductsContent() {
       description: formDescription.trim(),
       unitPrice: priceNum,
       unitMeasure: composedUnitMeasure,
-      stockCount: Number(formStockCount) || 0,
+      stockCount: formStockCount.trim() ? Number(formStockCount) : (formIsAvailable ? 25 : 0),
       isAvailable: formIsAvailable,
       isPopular: formIsPopular,
       isOrganic: formIsOrganic,
       isVegan: formIsVegan,
       isGlutenFree: formIsGlutenFree,
       isVegetarian: formIsVegetarian,
-      imageUrl: formImageUrl.trim() || 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=400&q=80',
+      imageUrl: formImageUrl.trim(),
     };
 
-    setIsAddOpen(false);
-
+    setIsSubmitting(true);
     try {
       await foodGrocerySupplierService.createItem({
         name: newProd.name,
@@ -394,13 +395,16 @@ function GroceryProductsContent() {
         isVegetarian: newProd.isVegetarian,
       });
       await loadData();
-      toast.success('Grocery Product Added', {
-        description: `"${newProd.name}" is now listed at €${newProd.unitPrice.toFixed(2)}.`,
+      setIsAddOpen(false);
+      toast.success('Product Created', {
+        description: `"${newProd.name}" has been created at €${newProd.unitPrice.toFixed(2)}.`,
       });
     } catch (err: any) {
-      toast.error('Failed to add grocery product', {
-        description: err?.response?.data?.message || 'Please create an aisle category first or try again.',
+      toast.error('Failed to create product', {
+        description: err?.response?.data?.message || 'Please create a category first or try again.',
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -432,7 +436,7 @@ function GroceryProductsContent() {
       description: formDescription.trim(),
       unitPrice: priceNum,
       unitMeasure: composedUnitMeasure,
-      stockCount: Number(formStockCount) || 0,
+      stockCount: formStockCount.trim() ? Number(formStockCount) : (formIsAvailable ? 25 : 0),
       isAvailable: formIsAvailable,
       isPopular: formIsPopular,
       isOrganic: formIsOrganic,
@@ -443,7 +447,7 @@ function GroceryProductsContent() {
     };
 
     const matchedCategory = categoryOptions.find((c) => c.name === updated.category);
-    setIsEditOpen(false);
+    setIsSubmitting(true);
 
     try {
       await foodGrocerySupplierService.updateItem(selectedProduct.id, {
@@ -466,29 +470,35 @@ function GroceryProductsContent() {
         isVegetarian: updated.isVegetarian,
       });
       await loadData();
+      setIsEditOpen(false);
       toast.success('Product Updated', {
-        description: `Saved changes for "${updated.name}".`,
+        description: `"${updated.name}" has been updated.`,
       });
     } catch (err: any) {
       toast.error('Failed to update product', {
         description: err?.response?.data?.message || 'Please try again.',
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleConfirmDelete = async () => {
     if (!selectedProduct) return;
-    setIsDeleteOpen(false);
+    setIsDeleting(true);
     try {
       await foodGrocerySupplierService.deleteItem(selectedProduct.id);
       await loadData();
-      toast.success('Product Removed', {
-        description: `"${selectedProduct.name}" has been removed from your store catalogue.`,
+      setIsDeleteOpen(false);
+      toast.success('Product Deleted', {
+        description: `"${selectedProduct.name}" has been deleted.`,
       });
     } catch (err: any) {
       toast.error('Failed to delete product', {
         description: err?.response?.data?.message || 'Please try again.',
       });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -518,17 +528,6 @@ function GroceryProductsContent() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Link href="/grocery-stores/variants">
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-xl border-white/10 bg-[#121214] text-white hover:bg-white/5"
-            >
-              <Layers className="h-4 w-4 mr-1.5 text-[#FCD223]" />
-              Pack Size Variants
-            </Button>
-          </Link>
-
           <Button
             onClick={handleOpenAdd}
             size="sm"
@@ -616,7 +615,20 @@ function GroceryProductsContent() {
       {/* ──────────────────────────────────────────────────────────────────────────
           PRODUCTS LIST: GRID OR TABLE
           ────────────────────────────────────────────────────────────────────────── */}
-      {filteredProducts.length === 0 ? (
+      {isLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="rounded-2xl border border-white/10 bg-[#121214] overflow-hidden">
+              <div className="h-44 w-full bg-white/5 animate-pulse" />
+              <div className="p-4 space-y-3">
+                <div className="h-3 w-24 bg-white/5 animate-pulse rounded-md" />
+                <div className="h-4 w-3/4 bg-white/10 animate-pulse rounded-md" />
+                <div className="h-3 w-1/2 bg-white/5 animate-pulse rounded-md" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filteredProducts.length === 0 ? (
         <div className="rounded-2xl border border-white/10 bg-[#121214] p-12 text-center text-[#71717A]">
           <Package className="mx-auto h-12 w-12 text-[#27272A] mb-3" />
           <p className="text-base font-bold text-white">No grocery products found</p>
@@ -641,11 +653,17 @@ function GroceryProductsContent() {
             >
               {/* Image banner */}
               <div className="relative h-44 w-full bg-[#18181B] overflow-hidden">
-                <img
-                  src={prod.imageUrl}
-                  alt={prod.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
+                {prod.imageUrl ? (
+                  <img
+                    src={prod.imageUrl}
+                    alt={prod.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-[#18181B]">
+                    <Package className="h-10 w-10 text-zinc-600" />
+                  </div>
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#121214] via-black/20 to-transparent" />
 
                 <div className="absolute top-2.5 right-2.5">
@@ -737,13 +755,6 @@ function GroceryProductsContent() {
                 </button>
 
                 <div className="flex items-center gap-1">
-                  <Link
-                    href={`/grocery-stores/variants?productId=${prod.id}`}
-                    className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-[#FCD223] hover:bg-white/5 transition-colors"
-                    title="Manage Pack Variants"
-                  >
-                    <Layers className="h-3.5 w-3.5" />
-                  </Link>
                   <button
                     onClick={() => handleOpenEdit(prod)}
                     className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-white hover:bg-white/5 transition-colors"
@@ -783,11 +794,17 @@ function GroceryProductsContent() {
                 <tr key={prod.id} className="hover:bg-white/[0.02] transition-colors">
                   <td className="py-3 pl-4">
                     <div className="flex items-center gap-3">
-                      <img
-                        src={prod.imageUrl}
-                        alt={prod.name}
-                        className="h-10 w-10 rounded-lg object-cover border border-white/10 shrink-0"
-                      />
+                      {prod.imageUrl ? (
+                        <img
+                          src={prod.imageUrl}
+                          alt={prod.name}
+                          className="h-10 w-10 rounded-lg object-cover border border-white/10 shrink-0"
+                        />
+                      ) : (
+                        <div className="h-10 w-10 rounded-lg bg-[#18181B] border border-white/10 shrink-0 flex items-center justify-center">
+                          <Package className="h-4 w-4 text-zinc-600" />
+                        </div>
+                      )}
                       <div>
                         <p className="font-bold text-white text-sm">{prod.name}</p>
                         {prod.brandName && (
@@ -816,13 +833,6 @@ function GroceryProductsContent() {
                   </td>
                   <td className="py-3 text-right pr-4">
                     <div className="flex items-center justify-end gap-1.5">
-                      <Link
-                        href={`/grocery-stores/variants?productId=${prod.id}`}
-                        className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-[#FCD223] hover:bg-white/5 transition-colors"
-                        title="Manage Pack Variants"
-                      >
-                        <Layers className="h-3.5 w-3.5" />
-                      </Link>
                       <button
                         onClick={() => handleOpenEdit(prod)}
                         className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-white hover:bg-white/5 transition-colors"
@@ -1100,9 +1110,17 @@ function GroceryProductsContent() {
               </Button>
               <Button
                 type="submit"
-                className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90"
+                disabled={isSubmitting}
+                className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 disabled:opacity-60"
               >
-                Add Product to Category
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                    Adding...
+                  </>
+                ) : (
+                  'Add Product to Category'
+                )}
               </Button>
             </DialogFooter>
           </form>
@@ -1362,9 +1380,17 @@ function GroceryProductsContent() {
               </Button>
               <Button
                 type="submit"
-                className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90"
+                disabled={isSubmitting}
+                className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 disabled:opacity-60"
               >
-                Save Changes
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  'Save Changes'
+                )}
               </Button>
             </DialogFooter>
           </form>
@@ -1397,10 +1423,18 @@ function GroceryProductsContent() {
             </Button>
             <Button
               type="button"
+              disabled={isDeleting}
               onClick={handleConfirmDelete}
-              className="rounded-xl bg-red-500 font-bold text-white hover:bg-red-600"
+              className="rounded-xl bg-red-500 font-bold text-white hover:bg-red-600 disabled:opacity-60"
             >
-              Delete Product
+              {isDeleting ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete Product'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

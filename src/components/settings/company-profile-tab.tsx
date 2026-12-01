@@ -11,6 +11,7 @@ import { Upload, Image } from 'antd';
 import type { UploadFile } from 'antd';
 import { useAuthStore } from '@/stores/auth.store';
 import { PhoneInput } from '@/components/ui/phone-input';
+import { capitalizeWords } from '@/lib/utils';
 
 const LocationPicker = dynamic(() => import('@/components/settings/location-picker'), {
   ssr: false,
@@ -45,32 +46,70 @@ export function CompanyProfileTab() {
   const { user, setUser } = useAuthStore();
 
   useEffect(() => {
-    if (user) {
-      setForm({
-        companyName: user.companyName || '',
-        registrationNumber: user.registrationNo || '',
-        vatNumber: user.vatNumber || '',
-        email: user.email || '',
-        phone: user.contactPhone || '',
-        address: user.address || '',
-        city: user.city || '',
-        country: user.country || '',
-        postalCode: user.postalCode || '',
+    let isMounted = true;
+    const loadProfile = async () => {
+      try {
+        const data = await settingsService.getCompanyProfile();
+        if (isMounted && data && (data as any).id) {
+          const s = data as any;
+          setForm({
+            companyName: s.companyName || user?.companyName || '',
+            registrationNumber: s.registrationNo || user?.registrationNo || '',
+            vatNumber: s.vatNumber || user?.vatNumber || '',
+            email: s.email || user?.email || '',
+            phone: s.contactPhone || user?.contactPhone || '',
+            address: s.address || user?.address || '',
+            city: s.city || user?.city || '',
+            country: s.country || user?.country || '',
+            postalCode: s.postalCode || user?.postalCode || '',
+            latitude: s.latitude !== undefined && s.latitude !== null ? Number(s.latitude) : (user?.latitude ? Number(user.latitude) : null),
+            longitude: s.longitude !== undefined && s.longitude !== null ? Number(s.longitude) : (user?.longitude ? Number(user.longitude) : null),
+            defaultDriverCommission: s.defaultDriverCommission || user?.defaultDriverCommission || 0,
+            logoUrl: s.logoUrl || user?.logoUrl || '',
+          });
+          setIsLoading(false);
+          return;
+        }
+      } catch (err) {
+        console.error('Failed to load company profile from API:', err);
+      }
 
-        defaultDriverCommission: user.defaultDriverCommission || 0,
-        logoUrl: user.logoUrl || '',
-      });
-      setIsLoading(false);
-    }
+      if (isMounted && user) {
+        setForm({
+          companyName: user.companyName || '',
+          registrationNumber: user.registrationNo || '',
+          vatNumber: user.vatNumber || '',
+          email: user.email || '',
+          phone: user.contactPhone || '',
+          address: user.address || '',
+          city: user.city || '',
+          country: user.country || '',
+          postalCode: user.postalCode || '',
+          latitude: user.latitude !== undefined && user.latitude !== null ? Number(user.latitude) : null,
+          longitude: user.longitude !== undefined && user.longitude !== null ? Number(user.longitude) : null,
+          defaultDriverCommission: user.defaultDriverCommission || 0,
+          logoUrl: user.logoUrl || '',
+        });
+        setIsLoading(false);
+      }
+    };
+
+    loadProfile();
+
+    return () => {
+      isMounted = false;
+    };
   }, [user]);
 
   const handleChange = (field: keyof CompanyProfile, value: any) => {
     if (field === 'companyName' && typeof value === 'string') {
-      value = value.slice(0, 30);
+      value = capitalizeWords(value).slice(0, 30);
     } else if (field === 'address' && typeof value === 'string') {
-      value = value.slice(0, 30);
+      value = capitalizeWords(value).slice(0, 30);
+    } else if (field === 'city' && typeof value === 'string') {
+      value = capitalizeWords(value);
     } else if (field === 'country' && typeof value === 'string') {
-      value = value.slice(0, 15);
+      value = capitalizeWords(value).slice(0, 15);
     } else if (field === 'postalCode' && typeof value === 'string') {
       value = value.replace(/[^a-zA-Z0-9 -]/g, '').slice(0, 8).toUpperCase();
     } else if ((field === 'registrationNumber' || field === 'vatNumber') && typeof value === 'string') {
@@ -198,7 +237,7 @@ export function CompanyProfileTab() {
           <h3 className="mb-1 text-lg font-semibold text-white">Company Profile</h3>
           <p className="text-sm text-[#71717A]">Manage your company details and contact information</p>
         </div>
-        
+
         <div className="flex flex-col items-center gap-3">
           <Upload
             listType="picture-circle"
@@ -243,7 +282,7 @@ export function CompanyProfileTab() {
             )}
           </Upload>
           <span className="text-[10px] text-[#71717A]">PNG, JPEG, JPG — max 15MB</span>
-          
+
           {previewImage && (
             <Image
               wrapperStyle={{ display: 'none' }}
@@ -286,20 +325,19 @@ export function CompanyProfileTab() {
                 value={form[key] as string | number}
                 placeholder={`Enter ${label}`}
                 onChange={(e) => handleChange(key, e.target.value)}
-                className={`w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white placeholder-[#52525B] placeholder:normal-case outline-none focus:border-[#FACC15] transition-colors ${
-                  ['companyName', 'address', 'city', 'country'].includes(key) ? 'capitalize' : 
+                className={`w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white placeholder-[#52525B] placeholder:normal-case outline-none focus:border-[#FACC15] transition-colors ${['companyName', 'address', 'city', 'country'].includes(key) ? 'capitalize' :
                   ['registrationNumber', 'vatNumber', 'postalCode'].includes(key) ? 'uppercase' : ''
-                }`}
+                  }`}
                 min={type === 'number' ? 0 : undefined}
                 max={type === 'number' ? 100 : undefined}
                 maxLength={
                   key === 'companyName' || key === 'address'
                     ? 30
                     : key === 'registrationNumber' || key === 'vatNumber' || key === 'country'
-                    ? 15
-                    : key === 'postalCode'
-                    ? 8
-                    : undefined
+                      ? 15
+                      : key === 'postalCode'
+                        ? 8
+                        : undefined
                 }
               />
             </div>
@@ -308,21 +346,32 @@ export function CompanyProfileTab() {
       </div>
 
 
-      {(user?.registeredService === 'CAR_RENTAL' || user?.registeredService === 'RENTAL' || user?.registeredService === 'BIKE_RENTAL' || user?.registeredService === 'AIRPORT_TRANSFER') && (
-        <div className="mt-8">
-          <label className="mb-2 block text-sm font-medium text-[#A1A1AA]">
-            Company Map Location (Pinpoint for Distance Calculation)
-          </label>
-          <LocationPicker
-            latitude={form.latitude}
-            longitude={form.longitude}
-            onChange={(lat, lng) => {
-              handleChange('latitude', lat);
-              handleChange('longitude', lng);
-            }}
-          />
-        </div>
-      )}
+      {(user?.registeredService === 'CAR_RENTAL' ||
+        user?.registeredService === 'RENTAL' ||
+        user?.registeredService === 'BIKE_RENTAL' ||
+        user?.registeredService === 'AIRPORT_TRANSFER' ||
+        user?.registeredService === 'RESTAURANT' ||
+        user?.registeredService === 'GROCERY_STORE') && (
+          <div className="mt-8">
+            <label className="mb-2 block text-sm font-medium text-[#A1A1AA]">
+              {user?.registeredService === 'RESTAURANT'
+                ? 'Restaurant Map Location (Pinpoint for Distance & Delivery Calculation)'
+                : user?.registeredService === 'GROCERY_STORE'
+                  ? 'Store Map Location (Pinpoint for Distance & Delivery Calculation)'
+                  : 'Company Map Location (Pinpoint for Distance Calculation)'}
+            </label>
+            <div className="border border-[#27272A] rounded-lg overflow-hidden">
+              <LocationPicker
+                latitude={form.latitude}
+                longitude={form.longitude}
+                onChange={(lat, lng) => {
+                  handleChange('latitude', lat);
+                  handleChange('longitude', lng);
+                }}
+              />
+            </div>
+          </div>
+        )}
 
       <div className="mt-8 flex justify-end">
         <button

@@ -144,6 +144,8 @@ export interface SupplierProfile {
   city?: string | null;
   country?: string | null;
   postalCode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   logoUrl?: string | null;
   editBankDetails?: boolean;
   registeredService?: string | null;

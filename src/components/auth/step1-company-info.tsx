@@ -13,6 +13,7 @@ import { Upload, Image } from 'antd';
 import { ImageCropperModal } from '@/components/ui/image-cropper-modal';
 import { toast } from 'sonner';
 import dynamic from 'next/dynamic';
+import { capitalizeWords } from '@/lib/utils';
 
 const LocationPicker = dynamic(() => import('@/components/settings/location-picker'), {
   ssr: false,
@@ -250,7 +251,11 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
               placeholder="Enter Company Name"
               maxLength={30}
               className={`${inputClassName} capitalize`}
-              {...register('companyName')}
+              {...register('companyName', {
+                onChange: (e) => {
+                  e.target.value = capitalizeWords(e.target.value);
+                },
+              })}
             />
             {errors.companyName && <p className="mt-1 text-xs text-red-500">{errors.companyName.message}</p>}
           </div>
@@ -315,7 +320,11 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
             placeholder="Enter Full Name"
             maxLength={20}
             className={`${inputClassName} capitalize`}
-            {...register('ownerName')}
+            {...register('ownerName', {
+              onChange: (e) => {
+                e.target.value = capitalizeWords(e.target.value);
+              },
+            })}
           />
           {errors.ownerName && <p className="mt-1 text-xs text-red-500">{errors.ownerName.message}</p>}
         </div>
@@ -353,14 +362,31 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
             <label className="mb-1.5 block text-xs text-white">
               Business Address<span className="text-[#FACC15]">*</span>
             </label>
-            <Input placeholder="Enter Full Address" maxLength={30} className={`${inputClassName} capitalize`} {...register('address')} />
+            <Input
+              placeholder="Enter Full Address"
+              maxLength={30}
+              className={`${inputClassName} capitalize`}
+              {...register('address', {
+                onChange: (e) => {
+                  e.target.value = capitalizeWords(e.target.value);
+                },
+              })}
+            />
             {errors.address && <p className="mt-1 text-xs text-red-500">{errors.address.message}</p>}
           </div>
           <div>
             <label className="mb-1.5 block text-xs text-white">
               City<span className="text-[#FACC15]">*</span>
             </label>
-            <Input placeholder="Enter City" className={`${inputClassName} capitalize`} {...register('city')} />
+            <Input
+              placeholder="Enter City"
+              className={`${inputClassName} capitalize`}
+              {...register('city', {
+                onChange: (e) => {
+                  e.target.value = capitalizeWords(e.target.value);
+                },
+              })}
+            />
             {errors.city && <p className="mt-1 text-xs text-red-500">{errors.city.message}</p>}
           </div>
         </div>
@@ -370,7 +396,16 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
             <label className="mb-1.5 block text-xs text-white">
               Country<span className="text-[#FACC15]">*</span>
             </label>
-            <Input placeholder="Enter Country" maxLength={15} className={`${inputClassName} capitalize`} {...register('country')} />
+            <Input
+              placeholder="Enter Country"
+              maxLength={15}
+              className={`${inputClassName} capitalize`}
+              {...register('country', {
+                onChange: (e) => {
+                  e.target.value = capitalizeWords(e.target.value);
+                },
+              })}
+            />
             {errors.country && <p className="mt-1 text-xs text-red-500">{errors.country.message}</p>}
           </div>
           <div>
@@ -408,10 +443,14 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
           </div>
         )}
 
-        {(selectedService === 'CAR_RENTAL' || selectedService === 'BIKE_RENTAL' || selectedService === 'AIRPORT_TRANSFER') && (
+        {(selectedService === 'CAR_RENTAL' || selectedService === 'BIKE_RENTAL' || selectedService === 'AIRPORT_TRANSFER' || selectedService === 'RESTAURANT' || selectedService === 'GROCERY_STORE') && (
           <div className="mt-4">
             <label className="mb-2 block text-xs text-white">
-              Company Map Location (Pinpoint for Distance Calculation)
+              {selectedService === 'RESTAURANT'
+                ? 'Restaurant Map Location (Pinpoint for Distance & Delivery Calculation)'
+                : selectedService === 'GROCERY_STORE'
+                ? 'Store Map Location (Pinpoint for Distance & Delivery Calculation)'
+                : 'Company Map Location (Pinpoint for Distance Calculation)'}
             </label>
             <div className="border border-[#27272A] rounded-lg overflow-hidden">
               <LocationPicker

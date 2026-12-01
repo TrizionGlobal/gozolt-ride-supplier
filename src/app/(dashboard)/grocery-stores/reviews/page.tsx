@@ -28,7 +28,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 
 export interface GroceryCustomerReview {
   id: string;
@@ -69,7 +69,7 @@ export default function GroceryReviewsPage() {
             rating: Number(r.rating ?? 0),
             reviewTitle: r.reviewTitle || 'Order Rating',
             reviewComment: r.reviewComment || '',
-            reviewDate: new Date(r.reviewDate).toLocaleDateString(),
+            reviewDate: formatDateTime(r.reviewDate),
           }));
           setReviews(list);
         }

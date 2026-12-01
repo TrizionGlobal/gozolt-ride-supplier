@@ -34,7 +34,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -83,11 +83,7 @@ export default function RestaurantReviewsPage() {
             rating: Number(r.rating ?? 0),
             reviewTitle: r.reviewTitle || 'Verified Order',
             reviewComment: r.reviewComment || '',
-            reviewDate: new Date(r.reviewDate).toLocaleDateString([], {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }),
+            reviewDate: formatDateTime(r.reviewDate),
             responseStatus: 'NEEDS_REPLY',
           }));
           setReviews(list);

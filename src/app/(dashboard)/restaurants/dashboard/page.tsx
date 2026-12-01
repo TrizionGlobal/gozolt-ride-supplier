@@ -40,7 +40,7 @@ import {
 } from '@/services/food-grocery-supplier/food-grocery-supplier.service';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 
 export default function RestaurantDashboardPage() {
   const [dashboard, setDashboard] = useState<any>(null);
@@ -223,7 +223,7 @@ export default function RestaurantDashboardPage() {
         items: summary || o.itemsSummary || 'Kitchen Order',
         amount: Number(o.totalAmount ?? o.amount ?? o.total ?? 0),
         status: o.status || 'NEW',
-        time: o.createdAt ? new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : (o.time || ''),
+        time: o.createdAt ? formatDateTime(o.createdAt) : (o.time || ''),
         channel: o.driverName ? `Courier: ${o.driverName}` : (o.channel || 'App Delivery'),
       };
     });
@@ -241,7 +241,7 @@ export default function RestaurantDashboardPage() {
           rating: Number(r.rating || r.businessRating || 5),
           dish: (o.items || [])[0]?.name || 'Menu Selection',
           comment: r.comment || r.feedback || 'Delicious meal and prompt delivery.',
-          time: new Date(r.createdAt || o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          time: formatDateTime(r.createdAt || o.createdAt),
         });
       }
     });
@@ -259,7 +259,7 @@ export default function RestaurantDashboardPage() {
         : o.driverName
         ? `Courier ${o.driverName} assigned to order ${o.formattedBookingId || o.id.slice(0, 6)}`
         : `New order ${o.formattedBookingId || o.id.slice(0, 6)} received from ${o.customerName || 'Customer'}`,
-      time: new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      time: formatDateTime(o.createdAt),
       type: o.status === 'READY_FOR_PICKUP' ? 'kitchen' : o.driverName ? 'driver' : 'order',
     }));
   }, [activeOrders]);

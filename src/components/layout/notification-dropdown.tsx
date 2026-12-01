@@ -275,6 +275,16 @@ export function NotificationDropdown() {
           return;
         }
 
+        // 5b. Restaurants & Grocery Stores
+        if (module === 'restaurants' || registeredService === 'RESTAURANTS' || data.serviceType === 'FOOD_DELIVERY') {
+          router.push('/restaurants/orders');
+          return;
+        }
+        if (module === 'grocery-stores' || registeredService === 'GROCERY_STORES' || data.serviceType === 'GROCERY_DELIVERY') {
+          router.push('/grocery-stores/orders');
+          return;
+        }
+
         // 6. Generic or fallback module
         if (data.bookingId && data.module) {
           router.push(`/${data.module}/${data.bookingId}/details`);

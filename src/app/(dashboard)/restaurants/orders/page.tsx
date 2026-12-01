@@ -39,8 +39,9 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 import { io, Socket } from 'socket.io-client';
+import { SupplierCancelOrderDialog } from '@/components/food-grocery/supplier-cancel-order-dialog';
 
 type OrderStatusTab =
   | 'ALL'
@@ -82,6 +83,7 @@ export default function RestaurantOrdersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<SupplierOrder | null>(null);
+  const [cancelModalOrder, setCancelModalOrder] = useState<SupplierOrder | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isSocketConnected, setIsSocketConnected] = useState(false);
   const socketRef = useRef<Socket | null>(null);
@@ -122,11 +124,18 @@ export default function RestaurantOrdersPage() {
   useEffect(() => {
     setIsLoading(true);
     loadOrders();
+    const interval = setInterval(loadOrders, 8000);
 
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+    const rawBackendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+    const backendUrl = rawBackendUrl.replace(/\/v1$/, '');
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('supplier_token') || sessionStorage.getItem('supplier_token')
+        : null;
     try {
       const socket = io(`${backendUrl}/supplier`, {
         path: '/socket.io/',
+        auth: token ? { token } : undefined,
         transports: ['websocket'],
         reconnectionAttempts: 5,
         reconnectionDelay: 3000,
@@ -145,7 +154,7 @@ export default function RestaurantOrdersPage() {
       socket.on('order:new', (order: any) => {
         playKitchenChime();
         toast.info('New Order Received', {
-          description: `Order #${order?.formattedBookingId || ''} received.`,
+          description: `Order #${order?.formattedBookingId || order?.orderReference || ''} received.`,
         });
         loadOrders();
       });
@@ -159,11 +168,12 @@ export default function RestaurantOrdersPage() {
       });
 
       return () => {
+        clearInterval(interval);
         socket.disconnect();
         socketRef.current = null;
       };
     } catch {
-      return undefined;
+      return () => clearInterval(interval);
     }
   }, [soundEnabled]);
 
@@ -200,6 +210,26 @@ export default function RestaurantOrdersPage() {
       await loadOrders();
     } catch (err: any) {
       toast.error('Failed to update order', {
+        description: err?.response?.data?.message || 'Please try again.',
+      });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleCancelOrder = async (reason: string) => {
+    if (!cancelModalOrder) return;
+    setActionLoading(cancelModalOrder.id);
+    try {
+      await foodGrocerySupplierService.cancelOrder(cancelModalOrder.id, reason);
+      toast.success('Order Cancelled', {
+        description: 'Customer and courier have been notified.',
+      });
+      setCancelModalOrder(null);
+      setSelectedOrder(null);
+      await loadOrders();
+    } catch (err: any) {
+      toast.error('Failed to cancel order', {
         description: err?.response?.data?.message || 'Please try again.',
       });
     } finally {
@@ -359,7 +389,7 @@ export default function RestaurantOrdersPage() {
                         {order.formattedBookingId || order.id.substring(0, 8)}
                       </p>
                       <p className="text-xs text-zinc-400 mt-0.5">
-                        {new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {formatDateTime(order.createdAt)}
                       </p>
                     </div>
 
@@ -441,9 +471,16 @@ export default function RestaurantOrdersPage() {
                       size="sm"
                       onClick={() => handleAccept(order.id)}
                       disabled={actionLoading === order.id}
-                      className="w-full bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90"
+                      className="flex-1 bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90"
                     >
-                      Accept Order
+                      {actionLoading === order.id ? (
+                        <>
+                          <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          Accepting...
+                        </>
+                      ) : (
+                        'Accept Order'
+                      )}
                     </Button>
                   )}
 
@@ -452,9 +489,18 @@ export default function RestaurantOrdersPage() {
                       size="sm"
                       onClick={() => handleUpdateStage(order.id, 'preparing')}
                       disabled={actionLoading === order.id}
-                      className="w-full bg-blue-600 font-bold text-white hover:bg-blue-500"
+                      className="flex-1 bg-blue-600 font-bold text-white hover:bg-blue-500"
                     >
-                      <ChefHat className="mr-1.5 h-4 w-4" /> Start Cooking
+                      {actionLoading === order.id ? (
+                        <>
+                          <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          Updating...
+                        </>
+                      ) : (
+                        <>
+                          <ChefHat className="mr-1.5 h-4 w-4" /> Start Cooking
+                        </>
+                      )}
                     </Button>
                   )}
 
@@ -463,16 +509,38 @@ export default function RestaurantOrdersPage() {
                       size="sm"
                       onClick={() => handleUpdateStage(order.id, 'ready')}
                       disabled={actionLoading === order.id}
-                      className="w-full bg-emerald-600 font-bold text-white hover:bg-emerald-500"
+                      className="flex-1 bg-emerald-600 font-bold text-white hover:bg-emerald-500"
                     >
-                      <PackageCheck className="mr-1.5 h-4 w-4" /> Mark Ready for Pickup
+                      {actionLoading === order.id ? (
+                        <>
+                          <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          Updating...
+                        </>
+                      ) : (
+                        <>
+                          <PackageCheck className="mr-1.5 h-4 w-4" /> Mark Ready for Pickup
+                        </>
+                      )}
                     </Button>
                   )}
 
                   {isReady && (
-                    <div className="w-full text-center py-1 text-xs text-emerald-400 font-semibold bg-emerald-500/10 rounded-lg border border-emerald-500/20">
+                    <div className="flex-1 text-center py-1.5 text-xs text-emerald-400 font-semibold bg-emerald-500/10 rounded-lg border border-emerald-500/20">
                       Waiting for Rider Handover
                     </div>
+                  )}
+
+                  {(isNew || isAccepted || isPreparing || isReady) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={actionLoading === order.id}
+                      onClick={() => setCancelModalOrder(order)}
+                      className="border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 px-2.5 shrink-0"
+                      title="Cancel Order"
+                    >
+                      <XCircle className="h-4 w-4" />
+                    </Button>
                   )}
                 </div>
               </div>
@@ -491,7 +559,7 @@ export default function RestaurantOrdersPage() {
                 <span className="text-base text-[#FCD223]">€{selectedOrder.totalAmount.toFixed(2)}</span>
               </DialogTitle>
               <DialogDescription className="text-xs text-zinc-400">
-                Placed at {new Date(selectedOrder.createdAt).toLocaleTimeString()}
+                Placed at {formatDateTime(selectedOrder.createdAt)}
               </DialogDescription>
             </DialogHeader>
 
@@ -553,6 +621,14 @@ export default function RestaurantOrdersPage() {
           </DialogContent>
         </Dialog>
       )}
+
+      <SupplierCancelOrderDialog
+        open={!!cancelModalOrder}
+        orderLabel={cancelModalOrder?.formattedBookingId || ''}
+        isSubmitting={!!cancelModalOrder && actionLoading === cancelModalOrder.id}
+        onClose={() => setCancelModalOrder(null)}
+        onConfirm={handleCancelOrder}
+      />
     </div>
   );
 }

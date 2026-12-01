@@ -41,6 +41,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { io, Socket } from 'socket.io-client';
+import { SupplierCancelOrderDialog } from '@/components/food-grocery/supplier-cancel-order-dialog';
 
 type OrderStatusTab =
   | 'ALL'
@@ -82,6 +83,7 @@ export default function GroceryOrdersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<SupplierOrder | null>(null);
+  const [cancelModalOrder, setCancelModalOrder] = useState<SupplierOrder | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isSocketConnected, setIsSocketConnected] = useState(false);
   const socketRef = useRef<Socket | null>(null);
@@ -126,10 +128,16 @@ export default function GroceryOrdersPage() {
     loadOrders();
     const interval = setInterval(loadOrders, 8000);
 
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+    const rawBackendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+    const backendUrl = rawBackendUrl.replace(/\/v1$/, '');
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('supplier_token') || sessionStorage.getItem('supplier_token')
+        : null;
     try {
       const socket: Socket = io(`${backendUrl}/supplier`, {
         path: '/socket.io/',
+        auth: token ? { token } : undefined,
         transports: ['websocket'],
         reconnectionAttempts: 5,
         reconnectionDelay: 3000,
@@ -216,6 +224,26 @@ export default function GroceryOrdersPage() {
       );
       toast.success('Order Packed & Sealed', {
         description: 'Placed at express counter for driver verification.',
+      });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleCancelOrder = async (reason: string) => {
+    if (!cancelModalOrder) return;
+    setActionLoading(cancelModalOrder.id);
+    try {
+      await foodGrocerySupplierService.cancelOrder(cancelModalOrder.id, reason);
+      toast.success('Order Cancelled', {
+        description: 'Customer and courier have been notified.',
+      });
+      setCancelModalOrder(null);
+      setSelectedOrder(null);
+      await loadOrders();
+    } catch (err: any) {
+      toast.error('Failed to cancel order', {
+        description: err?.response?.data?.message || 'Please try again.',
       });
     } finally {
       setActionLoading(null);
@@ -501,21 +529,23 @@ export default function GroceryOrdersPage() {
                       <Truck className="h-4 w-4 text-blue-400" />
                       <div>
                         <p className="font-semibold text-white">
-                          {order.driverName ? `Courier: ${order.driverName}` : 'Automated Fleet Dispatch'}
+                          {order.driverName ? `Courier: ${order.driverName}` : 'Searching for Delivery Partner'}
                         </p>
                         <p className="text-[10px] text-[#A1A1AA]">
-                          {order.driverPhone || 'Assigned via Gozolt Fleet System'}
+                          {order.driverPhone || 'No driver assigned yet'}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/10">
-                      <KeyRound className="h-3.5 w-3.5 text-[#FCD223]" />
-                      <span className="text-[10px] uppercase font-bold text-[#A1A1AA]">Counter PIN:</span>
-                      <span className="font-mono font-black text-sm text-[#FCD223]">
-                        {order.pickupPin || '9821'}
-                      </span>
-                    </div>
+                    {order.pickupPin && (
+                      <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/10">
+                        <KeyRound className="h-3.5 w-3.5 text-[#FCD223]" />
+                        <span className="text-[10px] uppercase font-bold text-[#A1A1AA]">Counter PIN:</span>
+                        <span className="font-mono font-black text-sm text-[#FCD223]">
+                          {order.pickupPin}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -576,6 +606,19 @@ export default function GroceryOrdersPage() {
                     <Badge className="bg-emerald-500/15 border-emerald-500/30 text-emerald-400 text-xs font-bold py-1.5 px-3">
                       Awaiting Courier Counter Collection
                     </Badge>
+                  )}
+
+                  {(isNew || isPicking || isReady) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={actionLoading === order.id}
+                      onClick={() => setCancelModalOrder(order)}
+                      className="rounded-xl border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 text-xs"
+                    >
+                      <XCircle className="h-3.5 w-3.5 mr-1" />
+                      Cancel
+                    </Button>
                   )}
                 </div>
               </div>
@@ -671,6 +714,14 @@ export default function GroceryOrdersPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <SupplierCancelOrderDialog
+        open={!!cancelModalOrder}
+        orderLabel={cancelModalOrder?.formattedBookingId || ''}
+        isSubmitting={!!cancelModalOrder && actionLoading === cancelModalOrder.id}
+        onClose={() => setCancelModalOrder(null)}
+        onConfirm={handleCancelOrder}
+      />
     </div>
   );
 }

@@ -253,6 +253,13 @@ class FoodGrocerySupplierService {
     return res.data;
   }
 
+  async cancelOrder(orderId: string, reason: string): Promise<any> {
+    const res = await apiClient.post(`/food-grocery/supplier/orders/${orderId}/cancel`, {
+      reason,
+    });
+    return res.data;
+  }
+
   async updateProfile(data: any): Promise<any> {
     const res = await apiClient.patch('/food-grocery/supplier/profile', data);
     return res.data;

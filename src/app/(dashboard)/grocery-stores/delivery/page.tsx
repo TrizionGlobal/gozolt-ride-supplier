@@ -37,7 +37,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -47,6 +47,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { foodGrocerySupplierService } from '@/services/food-grocery-supplier/food-grocery-supplier.service';
+import { io } from 'socket.io-client';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -175,9 +176,9 @@ export default function GroceryDeliveryPage() {
             typeof o.deliveryAddress === 'string'
               ? o.deliveryAddress
               : o.deliveryAddress?.formattedAddress ||
-                o.deliveryAddress?.addressLine ||
-                o.deliveryAddress?.street ||
-                'Customer Address';
+              o.deliveryAddress?.addressLine ||
+              o.deliveryAddress?.street ||
+              'Customer Address';
 
           return {
             id: o.id,
@@ -193,17 +194,12 @@ export default function GroceryDeliveryPage() {
             driverPhone: o.driverPhone || '',
             driverVehicle: hasDriver ? 'Gozolt Courier' : '—',
             driverPlate: hasDriver ? 'Assigned' : '—',
-            collectionTime: new Date(o.createdAt).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-            estimatedArrivalMins: 5,
+            collectionTime: formatDateTime(o.createdAt),
+            estimatedArrivalMins:
+              hasDriver && handoverStatus !== 'HANDED_OVER' ? Number((o as any).estimatedArrivalMins ?? 0) : 0,
             collectionPin: o.pickupPin || '—',
             dispatchType: 'GOZOLT_AI_DISPATCH',
-            placedAt: new Date(o.createdAt).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
+            placedAt: formatDateTime(o.createdAt),
           };
         });
         setOrders(mapped);
@@ -246,7 +242,30 @@ export default function GroceryDeliveryPage() {
     fetchStatus();
     fetchOrders();
     const interval = setInterval(fetchOrders, 10000);
-    return () => clearInterval(interval);
+
+    const rawBackendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+    const backendUrl = rawBackendUrl.replace(/\/v1$/, '');
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('supplier_token') || sessionStorage.getItem('supplier_token')
+        : null;
+    try {
+      const socket = io(`${backendUrl}/supplier`, {
+        path: '/socket.io/',
+        auth: token ? { token } : undefined,
+        transports: ['websocket'],
+        reconnectionAttempts: 5,
+        reconnectionDelay: 3000,
+      });
+      socket.on('supplier:refresh', () => fetchOrders());
+      socket.on('restaurant:order:status', () => fetchOrders());
+      return () => {
+        clearInterval(interval);
+        socket.disconnect();
+      };
+    } catch {
+      return () => clearInterval(interval);
+    }
   }, []);
 
   // Handover PIN Modal State
@@ -298,11 +317,11 @@ export default function GroceryDeliveryPage() {
       prev.map((o) =>
         o.id === selectedOrderForHandover.id
           ? {
-              ...o,
-              handoverStatus: 'HANDED_OVER',
-              deliveryStatus: 'IN_TRANSIT',
-              orderStatus: 'PICKED_UP',
-            }
+            ...o,
+            handoverStatus: 'HANDED_OVER',
+            deliveryStatus: 'IN_TRANSIT',
+            orderStatus: 'PICKED_UP',
+          }
           : o
       )
     );
@@ -507,47 +526,31 @@ export default function GroceryDeliveryPage() {
             <div className="rounded-2xl border border-white/10 bg-[#121214] p-4">
               <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                 Avg. Handover Speed
+                Handed Over
               </span>
               <div className="flex items-baseline gap-2 mt-1">
                 <span className="text-2xl font-black text-emerald-400">2.1m</span>
                 <span className="text-xs text-emerald-400 font-bold">Fast</span>
+                <span className="text-2xl font-black text-emerald-400">
+                  {orders.filter((o) => o.handoverStatus === 'HANDED_OVER').length}
+                </span>
+                <span className="text-xs text-emerald-400 font-bold">Dispatched</span>
               </div>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-[#121214] p-4">
               <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                 GOZOLT Fleet Health
+                Total Deliveries
               </span>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-2xl font-black text-[#FCD223]">99.2%</span>
-                <span className="text-xs text-zinc-500">On-Time SLA</span>
+                <span className="text-2xl font-black text-[#FCD223]">
+                  {orders.length > 0 ? '100%' : '—'}
+                </span>
+                <span className="text-xs text-zinc-500">Dispatch Ready</span>
+                <span className="text-2xl font-black text-[#FCD223]">{orders.length}</span>
+                <span className="text-xs text-zinc-500">Live Orders</span>
               </div>
-            </div>
-          </div>
-
-          {/* Autonomous Dispatch Policy Banner */}
-          <div className="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-2 text-blue-400 shrink-0">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-xs text-white">GOZOLT Automated Fleet Dispatch</span>
-                  <Badge className="border-blue-500/30 bg-blue-500/20 text-blue-400 text-[10px] font-bold">
-                    SYSTEM MANAGED
-                  </Badge>
-                </div>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Courier matching, route optimization, and driver payouts are controlled autonomously by the GOZOLT AI dispatch engine. Driver payout rates cannot be manually adjusted by supermarket staff.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <Badge className="border-white/10 bg-white/5 text-zinc-300 font-mono text-[11px] px-2.5 py-1">
-                Live Dispatch: Active
-              </Badge>
             </div>
           </div>
 
@@ -619,17 +622,17 @@ export default function GroceryDeliveryPage() {
                             className={cn(
                               'text-[10px] font-bold border font-mono',
                               order.deliveryStatus === 'AWAITING_COURIER' &&
-                                'border-amber-500/30 bg-amber-500/10 text-amber-400 animate-pulse',
+                              'border-amber-500/30 bg-amber-500/10 text-amber-400 animate-pulse',
                               order.deliveryStatus === 'AT_SUPERMARKET' &&
-                                'border-purple-500/30 bg-purple-500/10 text-purple-400 animate-pulse',
+                              'border-purple-500/30 bg-purple-500/10 text-purple-400 animate-pulse',
                               order.deliveryStatus === 'DRIVER_ARRIVING' &&
-                                'border-amber-500/30 bg-amber-500/10 text-amber-400',
+                              'border-amber-500/30 bg-amber-500/10 text-amber-400',
                               order.deliveryStatus === 'COURIER_ASSIGNED' &&
-                                'border-blue-500/30 bg-blue-500/10 text-blue-400',
+                              'border-blue-500/30 bg-blue-500/10 text-blue-400',
                               order.deliveryStatus === 'IN_TRANSIT' &&
-                                'border-indigo-500/30 bg-indigo-500/10 text-indigo-400',
+                              'border-indigo-500/30 bg-indigo-500/10 text-indigo-400',
                               order.deliveryStatus === 'DELIVERED' &&
-                                'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                              'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                             )}
                           >
                             {order.deliveryStatus.replace(/_/g, ' ')}
@@ -711,18 +714,18 @@ export default function GroceryDeliveryPage() {
                                 : order.orderStatus === 'PREPARING' ||
                                   order.orderStatus === 'PICKING_ITEMS' ||
                                   order.orderStatus === 'PACKING'
-                                ? 'border-blue-500/40 bg-blue-500/15 text-blue-400'
-                                : order.orderStatus === 'AWAITING_SUPPLIER'
-                                ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                                : order.orderStatus === 'PICKED_UP' ||
-                                  order.orderStatus === 'ON_THE_WAY' ||
-                                  order.orderStatus === 'ARRIVING_SOON' ||
-                                  order.orderStatus === 'ARRIVED_AT_CUSTOMER'
-                                ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-400'
-                                : order.orderStatus === 'COMPLETED' ||
-                                  order.orderStatus === 'DELIVERED'
-                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
-                                : 'border-zinc-500/30 bg-zinc-800/40 text-zinc-300'
+                                  ? 'border-blue-500/40 bg-blue-500/15 text-blue-400'
+                                  : order.orderStatus === 'AWAITING_SUPPLIER'
+                                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                                    : order.orderStatus === 'PICKED_UP' ||
+                                      order.orderStatus === 'ON_THE_WAY' ||
+                                      order.orderStatus === 'ARRIVING_SOON' ||
+                                      order.orderStatus === 'ARRIVED_AT_CUSTOMER'
+                                      ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-400'
+                                      : order.orderStatus === 'COMPLETED' ||
+                                        order.orderStatus === 'DELIVERED'
+                                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
+                                        : 'border-zinc-500/30 bg-zinc-800/40 text-zinc-300'
                             )}
                           >
                             {order.orderStatus.replace(/_/g, ' ')}
@@ -761,7 +764,7 @@ export default function GroceryDeliveryPage() {
                           <div className="pt-1 border-t border-white/5 flex items-center justify-between text-[11px] text-zinc-500 italic">
                             <span>Awaiting driver acceptance on driver app</span>
                             <Badge className="border-amber-500/30 bg-amber-500/10 text-amber-400 text-[9px] font-mono">
-                              DISPATCHED
+                              AWAITING DRIVER
                             </Badge>
                           </div>
                         )}
@@ -777,17 +780,21 @@ export default function GroceryDeliveryPage() {
                           </div>
 
                           <div className="mt-1">
-                            {order.estimatedArrivalMins > 0 ? (
-                              <span className="text-[11px] text-amber-400 font-semibold">
-                                Courier arriving in {order.estimatedArrivalMins} mins
-                              </span>
-                            ) : order.handoverStatus === 'HANDED_OVER' ? (
+                            {order.handoverStatus === 'HANDED_OVER' ? (
                               <span className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1 lg:justify-end">
                                 <Check className="h-3 w-3" /> Handed Over &amp; Dispatched
                               </span>
+                            ) : !order.driverPhone ? (
+                              <span className="text-[11px] text-zinc-400 font-semibold">
+                                Awaiting courier assignment
+                              </span>
+                            ) : order.estimatedArrivalMins > 0 ? (
+                              <span className="text-[11px] text-amber-400 font-semibold">
+                                Courier arriving in {order.estimatedArrivalMins} mins
+                              </span>
                             ) : (
                               <span className="text-[11px] text-purple-400 font-semibold animate-pulse">
-                                Courier waiting at counter
+                                Courier assigned
                               </span>
                             )}
                           </div>
@@ -802,11 +809,12 @@ export default function GroceryDeliveryPage() {
                           ) : (
                             <Button
                               size="sm"
+                              disabled={!order.driverPhone}
                               onClick={() => openHandoverModal(order)}
-                              className="bg-[#FCD223] text-black font-bold hover:bg-[#FCD223]/90 text-xs shadow-md shadow-[#FCD223]/10"
+                              className="bg-[#FCD223] text-black font-bold hover:bg-[#FCD223]/90 disabled:opacity-40 disabled:cursor-not-allowed text-xs shadow-md shadow-[#FCD223]/10"
                             >
                               <PackageCheck className="mr-1.5 h-3.5 w-3.5" />
-                              Verify &amp; Hand Over
+                              {order.driverPhone ? 'Verify & Hand Over' : 'Awaiting Driver'}
                             </Button>
                           )}
                         </div>

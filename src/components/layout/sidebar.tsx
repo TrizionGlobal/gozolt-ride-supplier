@@ -59,10 +59,10 @@ export function Sidebar() {
       <div className={cn('flex items-center justify-between px-4 py-4', isCollapsed && 'justify-center px-2')}>
         <Link href="/dashboard" className="flex items-center gap-2">
           <img
-            src="/logo-icon.png"
+            src="/logo-v2.png"
             alt="Gozolt"
-            width={44}
-            height={44}
+            width={40}
+            height={40}
             className="shrink-0 object-contain"
           />
           {!isCollapsed && (
@@ -95,16 +95,16 @@ export function Sidebar() {
           const effectiveModule = pathname.startsWith('/restaurants')
             ? 'RESTAURANT'
             : pathname.startsWith('/grocery-stores')
-            ? 'GROCERY_STORE'
-            : pathname.startsWith('/car-rentals')
-            ? 'RENTAL'
-            : pathname.startsWith('/bike-rentals')
-            ? 'BIKE_RENTAL'
-            : pathname.startsWith('/airport-transfers')
-            ? 'AIRPORT_TRANSFER'
-            : pathname.startsWith('/quick-services')
-            ? 'QUICK_SERVICES'
-            : activeModule;
+              ? 'GROCERY_STORE'
+              : pathname.startsWith('/car-rentals')
+                ? 'RENTAL'
+                : pathname.startsWith('/bike-rentals')
+                  ? 'BIKE_RENTAL'
+                  : pathname.startsWith('/airport-transfers')
+                    ? 'AIRPORT_TRANSFER'
+                    : pathname.startsWith('/quick-services')
+                      ? 'QUICK_SERVICES'
+                      : activeModule;
 
           return SIDEBAR_ITEMS.filter(
             (item) => item.module === effectiveModule || (!effectiveModule && !item.module)
@@ -127,72 +127,73 @@ export function Sidebar() {
               isActive = false;
             }
 
-          // Prevent "Car Rentals" or "Bike Rentals" from being active when in its distinct sub-modules
-          if (
-            (item.href === ROUTES.CAR_RENTALS &&
-              (pathname.startsWith('/car-rentals/dashboard') ||
-                pathname.startsWith('/car-rentals/fleet') ||
-                pathname.startsWith('/car-rentals/reviews') ||
-                pathname.startsWith('/car-rentals/workers') ||
-                pathname.startsWith('/car-rentals/bookings') ||
-                pathname.startsWith('/car-rentals/payouts') ||
-                pathname.startsWith('/car-rentals/operational') ||
-                pathname === '/car-rentals/new' ||
-                pathname.match(/^\/car-rentals\/[a-zA-Z0-9-]+\/edit$/) ||
-                (isBookingSubPage && source === 'bookings'))) ||
-            (item.href === ROUTES.BIKE_RENTALS &&
-              (pathname.startsWith('/bike-rentals/dashboard') ||
-                pathname.startsWith('/bike-rentals/fleet') ||
-                pathname.startsWith('/bike-rentals/reviews') ||
-                pathname.startsWith('/bike-rentals/workers') ||
-                pathname.startsWith('/bike-rentals/bookings') ||
-                pathname.startsWith('/bike-rentals/payouts') ||
-                pathname.startsWith('/bike-rentals/operational') ||
-                pathname === '/bike-rentals/new' ||
-                pathname.match(/^\/bike-rentals\/[a-zA-Z0-9-]+\/edit$/) ||
-                (isBookingSubPage && source === 'bookings')))
-          ) {
-            isActive = false;
-          }
+            // Prevent "Car Rentals" or "Bike Rentals" from being active when in its distinct sub-modules
+            if (
+              (item.href === ROUTES.CAR_RENTALS &&
+                (pathname.startsWith('/car-rentals/dashboard') ||
+                  pathname.startsWith('/car-rentals/fleet') ||
+                  pathname.startsWith('/car-rentals/reviews') ||
+                  pathname.startsWith('/car-rentals/workers') ||
+                  pathname.startsWith('/car-rentals/bookings') ||
+                  pathname.startsWith('/car-rentals/payouts') ||
+                  pathname.startsWith('/car-rentals/operational') ||
+                  pathname === '/car-rentals/new' ||
+                  pathname.match(/^\/car-rentals\/[a-zA-Z0-9-]+\/edit$/) ||
+                  (isBookingSubPage && source === 'bookings'))) ||
+              (item.href === ROUTES.BIKE_RENTALS &&
+                (pathname.startsWith('/bike-rentals/dashboard') ||
+                  pathname.startsWith('/bike-rentals/fleet') ||
+                  pathname.startsWith('/bike-rentals/reviews') ||
+                  pathname.startsWith('/bike-rentals/workers') ||
+                  pathname.startsWith('/bike-rentals/bookings') ||
+                  pathname.startsWith('/bike-rentals/payouts') ||
+                  pathname.startsWith('/bike-rentals/operational') ||
+                  pathname === '/bike-rentals/new' ||
+                  pathname.match(/^\/bike-rentals\/[a-zA-Z0-9-]+\/edit$/) ||
+                  (isBookingSubPage && source === 'bookings')))
+            ) {
+              isActive = false;
+            }
 
-          if ((item.href === ROUTES.CAR_RENTALS || item.href === ROUTES.BIKE_RENTALS) && isBookingSubPage && source !== 'bookings') {
-            isActive = true;
-          }
+            if ((item.href === ROUTES.CAR_RENTALS || item.href === ROUTES.BIKE_RENTALS) && isBookingSubPage && source !== 'bookings') {
+              isActive = true;
+            }
 
-          // Make "Fleet" active for new vehicle and edit vehicle pages
-          if ((item.href === '/car-rentals/fleet' && (pathname === '/car-rentals/new' || pathname.match(/^\/car-rentals\/[a-zA-Z0-9-]+\/edit$/))) ||
-            (item.href === '/bike-rentals/fleet' && (pathname === '/bike-rentals/new' || pathname.match(/^\/bike-rentals\/[a-zA-Z0-9-]+\/edit$/))) ||
-            (item.href === '/airport-transfers/fleet' && (pathname === '/airport-transfers/new' || pathname.match(/^\/airport-transfers\/[a-zA-Z0-9-]+\/edit$/)))) {
-            isActive = true;
-          }
+            // Make "Fleet" active for new vehicle and edit vehicle pages
+            if ((item.href === '/car-rentals/fleet' && (pathname === '/car-rentals/new' || pathname.match(/^\/car-rentals\/[a-zA-Z0-9-]+\/edit$/))) ||
+              (item.href === '/bike-rentals/fleet' && (pathname === '/bike-rentals/new' || pathname.match(/^\/bike-rentals\/[a-zA-Z0-9-]+\/edit$/))) ||
+              (item.href === '/airport-transfers/fleet' && (pathname === '/airport-transfers/new' || pathname.match(/^\/airport-transfers\/[a-zA-Z0-9-]+\/edit$/)))) {
+              isActive = true;
+            }
 
-          // Make "Booking Management" active for details, handover, and return pages
-          if ((item.href === '/car-rentals/bookings' || item.href === '/bike-rentals/bookings') && isBookingSubPage && source === 'bookings') {
-            isActive = true;
-          }
+            // Make "Booking Management" active for details, handover, and return pages
+            if ((item.href === '/car-rentals/bookings' || item.href === '/bike-rentals/bookings') && isBookingSubPage && source === 'bookings') {
+              isActive = true;
+            }
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => {
-                if (item.href === '/car-rentals/bookings') {
-                  useCarRentalsStore.getState().setManagementFilters(1, 20, '', 'today');
-                }
-              }}
-              className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
-                isActive
-                  ? 'bg-[#FACC15] text-black font-medium'
-                  : 'text-[#A1A1AA] hover:bg-[#1A1A1A] hover:text-white',
-                isCollapsed && 'justify-center px-2',
-              )}
-            >
-              <Icon className="h-[18px] w-[18px] shrink-0" />
-              {!isCollapsed && <span>{item.label}</span>}
-            </Link>
-          );
-        })})()}
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => {
+                  if (item.href === '/car-rentals/bookings') {
+                    useCarRentalsStore.getState().setManagementFilters(1, 20, '', 'today');
+                  }
+                }}
+                className={cn(
+                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
+                  isActive
+                    ? 'bg-[#FACC15] text-black font-medium'
+                    : 'text-[#A1A1AA] hover:bg-[#1A1A1A] hover:text-white',
+                  isCollapsed && 'justify-center px-2',
+                )}
+              >
+                <Icon className="h-[18px] w-[18px] shrink-0" />
+                {!isCollapsed && <span>{item.label}</span>}
+              </Link>
+            );
+          })
+        })()}
       </nav>
 
 

@@ -5,7 +5,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     <div className="grid min-h-screen place-items-center bg-black p-4">
       <div className="flex w-full flex-col items-center py-8">
         {/* Logo above the form */}
-        <div className="mb-7">
+        <div className="mb-2">
           <img
             src="/logo.png"
             alt="Gozolt"

@@ -47,7 +47,7 @@ export function Topbar() {
         {isSubscriptionSetup && (
           <div className="flex items-center gap-2 mr-2">
             <img
-              src="/logo-icon.png"
+              src="/logo-v2.png"
               alt="Gozolt"
               width={28}
               height={28}

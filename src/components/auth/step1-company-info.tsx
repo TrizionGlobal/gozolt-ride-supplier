@@ -92,6 +92,11 @@ const step1Schema = z
     ).optional(),
     latitude: z.number().nullable().optional(),
     longitude: z.number().nullable().optional(),
+    storeType: z
+      .string()
+      .max(30, 'Store type cannot exceed 30 characters')
+      .optional()
+      .or(z.literal('')),
     password: z
       .string()
       .min(8, 'Password must be at least 8 characters')
@@ -114,9 +119,39 @@ interface Step1Props {
   selectedService?: string | null;
 }
 
+const GROCERY_STORE_TYPE_OPTIONS = [
+  'Supermarket',
+  'Convenience Store',
+  'Beverage Store',
+  'General Store',
+  'Flower Store',
+  'Organic Store',
+  'Local Grocery',
+  'Bakery & Dairy',
+  'Other',
+] as const;
+
 export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Step1Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const initialStoreType = defaultValues.storeType?.trim() || '';
+  const isPresetStoreType =
+    initialStoreType !== '' &&
+    GROCERY_STORE_TYPE_OPTIONS.some(
+      (opt) => opt !== 'Other' && opt.toLowerCase() === initialStoreType.toLowerCase()
+    );
+  const [storeTypeOption, setStoreTypeOption] = useState<string>(
+    initialStoreType
+      ? isPresetStoreType
+        ? GROCERY_STORE_TYPE_OPTIONS.find(
+            (opt) => opt.toLowerCase() === initialStoreType.toLowerCase()
+          ) || ''
+        : 'Other'
+      : ''
+  );
+  const [customStoreType, setCustomStoreType] = useState<string>(
+    initialStoreType && !isPresetStoreType ? initialStoreType : ''
+  );
 
   const [cropperImageSrc, setCropperImageSrc] = useState<string | null>(null);
   const [isCropperOpen, setIsCropperOpen] = useState(false);
@@ -159,6 +194,25 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
     if ((selectedService === 'CAR_RENTAL' || selectedService === 'BIKE_RENTAL' || selectedService === 'AIRPORT_TRANSFER') && (!data.latitude || !data.longitude)) {
       toast.error('Please pinpoint your Company Map Location before proceeding.');
       return;
+    }
+    if (selectedService === 'GROCERY_STORE') {
+      if (!storeTypeOption) {
+        toast.error('Please select a Store Type.');
+        return;
+      }
+      const rawStoreType =
+        storeTypeOption === 'Other' ? customStoreType.trim() : storeTypeOption;
+      if (!rawStoreType) {
+        toast.error('Please enter your Store Type.');
+        return;
+      }
+      if (rawStoreType.length > 30) {
+        toast.error('Store type cannot exceed 30 characters.');
+        return;
+      }
+      data.storeType = capitalizeWords(
+        rawStoreType.replace(/\s+/g, ' ').toLowerCase()
+      ).slice(0, 30);
     }
     onNext(data);
   };
@@ -440,6 +494,60 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
               max={100}
             />
             {errors.defaultDriverCommission && <p className="mt-1 text-xs text-red-500">{errors.defaultDriverCommission.message}</p>}
+          </div>
+        )}
+
+        {selectedService === 'GROCERY_STORE' && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs text-white">
+                Store Type<span className="text-[#FACC15]">*</span>
+              </label>
+              <select
+                value={storeTypeOption}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStoreTypeOption(val);
+                  if (val !== 'Other') {
+                    setCustomStoreType('');
+                    setValue('storeType', val, { shouldValidate: true });
+                  } else {
+                    setValue('storeType', customStoreType, { shouldValidate: true });
+                  }
+                }}
+                className={`w-full px-3 ${inputClassName}`}
+              >
+                <option value="" className="bg-[#0A0A0A] text-[#71717A]">
+                  Select Store Type
+                </option>
+                {GROCERY_STORE_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt} className="bg-[#0A0A0A] text-white">
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {storeTypeOption === 'Other' && (
+              <div>
+                <label className="mb-1.5 block text-xs text-white">
+                  Enter Store Type<span className="text-[#FACC15]">*</span>
+                </label>
+                <Input
+                  value={customStoreType}
+                  maxLength={30}
+                  placeholder="e.g. Pet Store, Spice Shop"
+                  className={`${inputClassName} capitalize`}
+                  onChange={(e) => {
+                    const formatted = capitalizeWords(e.target.value).slice(0, 30);
+                    setCustomStoreType(formatted);
+                    setValue('storeType', formatted, { shouldValidate: true });
+                  }}
+                />
+                <p className="mt-1 text-[10px] text-[#71717A]">
+                  {customStoreType.length}/30 characters
+                </p>
+              </div>
+            )}
           </div>
         )}
 

@@ -62,14 +62,14 @@ const services = [
     title: 'Restaurants',
     description:
       'Manage restaurant profile, menus, dishes, variants and incoming food orders.',
-    image: '/restaurant-icon.png',
+    image: '/restaurants-service-icon.png',
   },
   {
     type: 'GROCERY_STORE' as SupplierService,
     title: 'Grocery Stores',
     description:
       'Manage grocery catalogue, item substitutions, stock and customer orders.',
-    image: '/grocery-store-icon.png',
+    image: '/grocery-stores-service-icon.png',
   },
 ];
 
@@ -144,33 +144,35 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+        <div className="flex flex-wrap justify-center gap-5">
           {services.map((service) => (
             <button
               key={service.type}
               type="button"
               onClick={() => selectService(service.type)}
-              className="group relative rounded-3xl border border-[#27272A] bg-[#111111] p-5 text-center transition-all hover:-translate-y-1 hover:border-[#FCD223] hover:shadow-[0_0_30px_rgba(252,210,35,0.15)]"
+              className="group relative flex w-full flex-col justify-between rounded-2xl border border-[#27272A] bg-[#111111] p-6 text-center transition-all hover:-translate-y-1 hover:border-[#FCD223] hover:bg-[#161616] hover:shadow-[0_0_30px_rgba(252,210,35,0.12)] sm:w-[260px]"
             >
-              <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-[#27272A] bg-white">
-                <Image
-                  src={service.image}
-                  alt={service.title}
-                  width={80}
-                  height={80}
-                  className="h-full w-full object-cover"
-                />
+              <div>
+                <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-[#27272A] bg-white">
+                  <Image
+                    src={service.image}
+                    alt={service.title}
+                    width={64}
+                    height={64}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+
+                <h2 className="mt-4 text-lg font-bold text-white">
+                  {service.title}
+                </h2>
+
+                <p className="mt-2 text-xs leading-relaxed text-[#A1A1AA]">
+                  {service.description}
+                </p>
               </div>
 
-              <h2 className="mt-5 text-xl font-bold text-white">
-                {service.title}
-              </h2>
-
-              <p className="mt-2 text-xs leading-relaxed text-[#A1A1AA]">
-                {service.description}
-              </p>
-
-              <div className="mt-6 rounded-full bg-[#FCD223] px-5 py-2.5 text-sm font-bold text-black">
+              <div className="mt-6 w-full rounded-xl bg-[#FCD223] px-4 py-2.5 text-sm font-bold text-black transition-colors group-hover:bg-[#E5B800]">
                 Continue
               </div>
             </button>

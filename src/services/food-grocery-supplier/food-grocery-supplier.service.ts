@@ -405,6 +405,34 @@ class FoodGrocerySupplierService {
     const res = await apiClient.post('/food-grocery/supplier/menu/unpublish');
     return res.data;
   }
+
+  async getPayouts(): Promise<SupplierPayoutsResponse> {
+    const res = await apiClient.get('/food-grocery/supplier/payouts');
+    return res.data;
+  }
+}
+
+export interface SupplierPayoutsResponse {
+  businessId: string | null;
+  businessName: string;
+  businessType: string;
+  completedOrdersCount: number;
+  totalStoreEarnings: number;
+  platformVatCollected: number;
+  deliveryFeesTotal: number;
+  cashOrdersSubtotal: number;
+  cardOrdersSubtotal: number;
+  totalPaidOut: number;
+  pendingBalance: number;
+  payoutHistory: Array<{
+    id: string;
+    amount: number;
+    status: string;
+    notes: string | null;
+    reference: string | null;
+    createdAt: string;
+    processedAt: string | null;
+  }>;
 }
 
 export const foodGrocerySupplierService = new FoodGrocerySupplierService();

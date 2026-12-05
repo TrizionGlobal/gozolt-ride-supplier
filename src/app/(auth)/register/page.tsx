@@ -6,6 +6,10 @@ import { toast } from 'sonner';
 import { CheckCircle2, Building2, FileText, Banknote, ShieldCheck, Zap, CreditCard } from 'lucide-react';
 import { RegistrationStepper } from '@/components/auth/registration-stepper';
 import { Step1CompanyInfo, type Step1FormData } from '@/components/auth/step1-company-info';
+import {
+  Step2IdentityVerification,
+  type VeriffVerificationData,
+} from '@/components/auth/step2-identity-verification';
 import { Step2Documents, type DocumentFile } from '@/components/auth/step2-documents';
 import { Step3BankInfo, type Step3FormData } from '@/components/auth/step3-bank-info';
 import { Step4Terms } from '@/components/auth/step4-terms';
@@ -14,8 +18,21 @@ import { supplierRegister } from '@/services/auth/auth.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { isSupplierService, SUPPLIER_SERVICE_NAMES, type SupplierService } from '@/types/supplier-service';
 import { apiClient } from '@/lib/api-client';
+import {
+  saveDraftDocuments,
+  loadDraftDocuments,
+  clearDraftDocuments,
+} from '@/lib/reg-draft-db';
 
-const REGISTRATION_STEPS = [
+const CAB_REGISTRATION_STEPS = [
+  { number: 1, label: 'Company Information' },
+  { number: 2, label: 'Representative Identity Verification' },
+  { number: 3, label: 'Business Documents' },
+  { number: 4, label: 'Bank Information' },
+  { number: 5, label: 'Terms & Verification' },
+];
+
+const STANDARD_REGISTRATION_STEPS = [
   { number: 1, label: 'Company Information' },
   { number: 2, label: 'Business Documents' },
   { number: 3, label: 'Bank Information' },
@@ -120,11 +137,101 @@ export default function RegisterPage() {
   // Step 1 state
   const [step1Data, setStep1Data] = useState<Partial<Step1FormData>>(defaultStep1);
 
-  // Step 2 state
+  // Step 2 state (Veriff Representative Identity Verification)
+  const [veriffData, setVeriffData] = useState<VeriffVerificationData | null>(null);
+
+  // Step 3 state (Documents)
   const [documents, setDocuments] = useState<DocumentFile[]>([]);
 
-  // Step 3 state
+  // Step 4 / 3 state (Bank)
   const [step3Data, setStep3Data] = useState<Partial<Step3FormData>>(defaultStep3);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+
+  const isCab = selectedService === 'CAB';
+  const steps = isCab ? CAB_REGISTRATION_STEPS : STANDARD_REGISTRATION_STEPS;
+
+  // Hydrate saved draft (including uploaded document File blobs from IndexedDB) on refresh
+  useEffect(() => {
+    if (!selectedService || typeof window === 'undefined') return;
+    const draftKey = `gozolt-reg-draft-${selectedService}`;
+    let cancelled = false;
+
+    const hydrate = async () => {
+      try {
+        const raw = sessionStorage.getItem(draftKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.step1Data) {
+            setStep1Data((prev) => ({ ...prev, ...parsed.step1Data }));
+          }
+          if (parsed.veriffData) {
+            setVeriffData(parsed.veriffData);
+            if (parsed.veriffData.sessionId) {
+              apiClient
+                .get<VeriffVerificationData>(`/auth/veriff/session/${parsed.veriffData.sessionId}`)
+                .then((res) => {
+                  if (!cancelled && res.data?.sessionId) {
+                    setVeriffData((prev) => ({
+                      ...prev,
+                      ...res.data,
+                      verificationUrl: prev?.verificationUrl || (res.data as any).url,
+                    }));
+                  }
+                })
+                .catch(() => {});
+            }
+          }
+          if (parsed.step3Data) {
+            setStep3Data((prev) => ({ ...prev, ...parsed.step3Data }));
+          }
+          if (typeof parsed.currentStep === 'number' && parsed.currentStep >= 1) {
+            const maxStep = selectedService === 'CAB' ? 5 : 4;
+            setCurrentStep(Math.min(parsed.currentStep, maxStep));
+          }
+        }
+
+        const savedDocs = await loadDraftDocuments(draftKey);
+        if (!cancelled && savedDocs.length > 0) {
+          setDocuments(savedDocs);
+        }
+      } catch {
+        // ignore corrupted draft
+      } finally {
+        if (!cancelled) setDraftHydrated(true);
+      }
+    };
+
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedService]);
+
+  // Persist draft to sessionStorage whenever fields/step change
+  useEffect(() => {
+    if (!selectedService || !draftHydrated || typeof window === 'undefined') return;
+    const draftKey = `gozolt-reg-draft-${selectedService}`;
+    try {
+      sessionStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          currentStep,
+          step1Data,
+          veriffData,
+          step3Data,
+        }),
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [selectedService, draftHydrated, currentStep, step1Data, veriffData, step3Data]);
+
+  // Persist uploaded document File blobs to IndexedDB whenever documents change
+  useEffect(() => {
+    if (!selectedService || !draftHydrated || typeof window === 'undefined') return;
+    const draftKey = `gozolt-reg-draft-${selectedService}`;
+    saveDraftDocuments(draftKey, documents);
+  }, [selectedService, draftHydrated, documents]);
 
 
 
@@ -152,7 +259,7 @@ export default function RegisterPage() {
 
   const handleStep3Next = (data: Step3FormData) => {
     setStep3Data(data);
-    setCurrentStep(4);
+    setCurrentStep(isCab ? 5 : 4);
   };
 
   const handleRegistrationSubmit = async () => {
@@ -226,7 +333,15 @@ export default function RegisterPage() {
         }
       });
 
-      // Append Step 2 Documents
+      // Append Veriff Identity Verification metadata
+      if (veriffData?.sessionId) {
+        formData.append('veriffSessionId', veriffData.sessionId);
+        formData.append('veriffStatus', veriffData.status);
+        formData.append('veriffDocumentCountry', veriffData.documentCountry);
+        formData.append('veriffDocumentType', veriffData.documentType);
+      }
+
+      // Append Step 3 Documents
       documents.forEach((doc) => {
         if (doc.file) {
           formData.append(doc.type, doc.file, doc.fileName || doc.file.name || 'document');
@@ -236,6 +351,11 @@ export default function RegisterPage() {
       // Send to API
       const res = await supplierRegister(formData);
 
+      if (typeof window !== 'undefined' && selectedService) {
+        const draftKey = `gozolt-reg-draft-${selectedService}`;
+        sessionStorage.removeItem(draftKey);
+        clearDraftDocuments(draftKey);
+      }
       toast.success('Registration successful!');
       setSupplierId(res.supplierId);
       setFlow('SUCCESS_PROMPT');
@@ -269,35 +389,77 @@ export default function RegisterPage() {
               </p>
             </div>
           )}
-          <RegistrationStepper currentStep={currentStep} steps={REGISTRATION_STEPS} />
+          <RegistrationStepper currentStep={currentStep} steps={steps} />
 
           {currentStep === 1 && (
             <Step1CompanyInfo defaultValues={step1Data} onNext={handleStep1Next} selectedService={selectedService} />
           )}
 
-          {currentStep === 2 && (
-            <Step2Documents
-              documents={documents}
-              onDocumentsChange={setDocuments}
-              onNext={() => setCurrentStep(3)}
-              onPrevious={() => setCurrentStep(1)}
-            />
-          )}
+          {isCab ? (
+            <>
+              {currentStep === 2 && (
+                <Step2IdentityVerification
+                  ownerName={step1Data.ownerName}
+                  email={step1Data.email}
+                  value={veriffData}
+                  onChange={setVeriffData}
+                  onNext={() => setCurrentStep(3)}
+                  onPrevious={() => setCurrentStep(1)}
+                />
+              )}
 
-          {currentStep === 3 && (
-            <Step3BankInfo
-              defaultValues={step3Data}
-              onNext={handleStep3Next}
-              onPrevious={() => setCurrentStep(2)}
-            />
-          )}
+              {currentStep === 3 && (
+                <Step2Documents
+                  documents={documents}
+                  onDocumentsChange={setDocuments}
+                  onNext={() => setCurrentStep(4)}
+                  onPrevious={() => setCurrentStep(2)}
+                />
+              )}
 
-          {currentStep === 4 && (
-            <Step4Terms
-              isLoading={isLoading}
-              onSubmit={handleRegistrationSubmit}
-              onPrevious={() => setCurrentStep(3)}
-            />
+              {currentStep === 4 && (
+                <Step3BankInfo
+                  defaultValues={step3Data}
+                  onNext={handleStep3Next}
+                  onPrevious={() => setCurrentStep(3)}
+                />
+              )}
+
+              {currentStep === 5 && (
+                <Step4Terms
+                  isLoading={isLoading}
+                  onSubmit={handleRegistrationSubmit}
+                  onPrevious={() => setCurrentStep(4)}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              {currentStep === 2 && (
+                <Step2Documents
+                  documents={documents}
+                  onDocumentsChange={setDocuments}
+                  onNext={() => setCurrentStep(3)}
+                  onPrevious={() => setCurrentStep(1)}
+                />
+              )}
+
+              {currentStep === 3 && (
+                <Step3BankInfo
+                  defaultValues={step3Data}
+                  onNext={handleStep3Next}
+                  onPrevious={() => setCurrentStep(2)}
+                />
+              )}
+
+              {currentStep === 4 && (
+                <Step4Terms
+                  isLoading={isLoading}
+                  onSubmit={handleRegistrationSubmit}
+                  onPrevious={() => setCurrentStep(3)}
+                />
+              )}
+            </>
           )}
         </>
       )}

@@ -32,6 +32,7 @@ import {
   Smartphone,
   CheckCircle,
   XCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -102,6 +103,7 @@ export default function RestaurantDeliveryPage() {
   const [prepMaxMins, setPrepMaxMins] = useState('20');
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
   const [isSavingConfig, setIsSavingConfig] = useState(false);
+  const [isConfirmingHandover, setIsConfirmingHandover] = useState(false);
 
   // Helper to extract minute range like "25–30 min" or single "25 min"
   const parseMinuteRange = (str?: string | null, defaultMin = 25, defaultMax = 30) => {
@@ -293,7 +295,7 @@ export default function RestaurantDeliveryPage() {
 
   // Confirm Handover
   const confirmHandover = async () => {
-    if (!selectedOrderForHandover) return;
+    if (!selectedOrderForHandover || isConfirmingHandover) return;
     if (
       selectedOrderForHandover.collectionPin !== '—' &&
       enteredPin.trim() !== selectedOrderForHandover.collectionPin
@@ -304,6 +306,7 @@ export default function RestaurantDeliveryPage() {
       return;
     }
 
+    setIsConfirmingHandover(true);
     try {
       await foodGrocerySupplierService.confirmHandover(
         selectedOrderForHandover.id,
@@ -311,6 +314,8 @@ export default function RestaurantDeliveryPage() {
       );
     } catch {
       // Optimistic update continues
+    } finally {
+      setIsConfirmingHandover(false);
     }
 
     setOrders((prev) =>
@@ -326,9 +331,6 @@ export default function RestaurantDeliveryPage() {
       )
     );
 
-    toast.success(`Handover Verified for ${selectedOrderForHandover.orderNumber}`, {
-      description: `Package released to courier ${selectedOrderForHandover.driverName}. Customer notified order is on the way!`,
-    });
     setIsHandoverModalOpen(false);
   };
 
@@ -801,7 +803,14 @@ export default function RestaurantDeliveryPage() {
                           ) : (
                             <Button
                               size="sm"
-                              disabled={!order.driverPhone}
+                              disabled={!order.driverPhone || order.orderStatus !== 'READY_FOR_PICKUP'}
+                              title={
+                                !order.driverPhone
+                                  ? 'Awaiting driver assignment'
+                                  : order.orderStatus !== 'READY_FOR_PICKUP'
+                                    ? 'Mark order as Ready for Pickup first'
+                                    : undefined
+                              }
                               onClick={() => openHandoverModal(order)}
                               className="bg-[#FCD223] text-black font-bold hover:bg-[#FCD223]/90 disabled:opacity-40 disabled:cursor-not-allowed text-xs shadow-md shadow-[#FCD223]/10"
                             >
@@ -968,8 +977,17 @@ export default function RestaurantDeliveryPage() {
                 disabled={isSavingConfig}
                 className="bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 text-xs shrink-0 shadow-md shadow-[#FCD223]/10"
               >
-                <Save className="mr-1.5 h-3.5 w-3.5" />
-                {isSavingConfig ? 'Saving Changes...' : 'Save Configuration'}
+                {isSavingConfig ? (
+                  <>
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    Saving Changes...
+                  </>
+                ) : (
+                  <>
+                    <Save className="mr-1.5 h-3.5 w-3.5" />
+                    Save Configuration
+                  </>
+                )}
               </Button>
             </div>
 
@@ -1144,6 +1162,7 @@ export default function RestaurantDeliveryPage() {
           <DialogFooter className="flex items-center justify-end gap-2 pt-2">
             <Button
               variant="outline"
+              disabled={isConfirmingHandover}
               onClick={() => setIsHandoverModalOpen(false)}
               className="border-white/10 bg-white/5 text-xs text-zinc-300"
             >
@@ -1151,9 +1170,17 @@ export default function RestaurantDeliveryPage() {
             </Button>
             <Button
               onClick={confirmHandover}
-              className="bg-[#FCD223] text-black font-bold text-xs hover:bg-[#FCD223]/90 shadow-md shadow-[#FCD223]/10"
+              disabled={enteredPin.trim().length < 4 || isConfirmingHandover}
+              className="bg-[#FCD223] text-black font-bold text-xs hover:bg-[#FCD223]/90 disabled:opacity-40 disabled:cursor-not-allowed shadow-md shadow-[#FCD223]/10"
             >
-              Confirm Handover &amp; Release
+              {isConfirmingHandover ? (
+                <>
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  Confirming Handover...
+                </>
+              ) : (
+                'Confirm Handover & Release'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

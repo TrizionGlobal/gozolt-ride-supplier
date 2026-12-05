@@ -2,6 +2,12 @@
 
 import { useState, useEffect, useRef } from 'react';
 import {
+  isNotificationSoundEnabled,
+  setNotificationSoundEnabled,
+  NOTIFICATION_SOUND_EVENT,
+  playNotificationSound,
+} from '@/lib/notification-sound';
+import {
   ClipboardList,
   Clock,
   CheckCircle2,
@@ -89,25 +95,8 @@ export default function RestaurantOrdersPage() {
   const socketRef = useRef<Socket | null>(null);
 
   const playKitchenChime = () => {
-    if (!soundEnabled || typeof window === 'undefined') return;
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.6);
-    } catch (e) {
-      console.warn(e);
-    }
+    if (!soundEnabled) return;
+    playNotificationSound(true);
   };
 
   const loadOrders = async () => {
@@ -122,6 +111,12 @@ export default function RestaurantOrdersPage() {
   };
 
   useEffect(() => {
+    setSoundEnabled(isNotificationSoundEnabled());
+    const onSoundChange = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      setSoundEnabled(typeof detail === 'boolean' ? detail : isNotificationSoundEnabled());
+    };
+    window.addEventListener(NOTIFICATION_SOUND_EVENT, onSoundChange);
     setIsLoading(true);
     loadOrders();
     const interval = setInterval(loadOrders, 8000);
@@ -151,11 +146,7 @@ export default function RestaurantOrdersPage() {
         setIsSocketConnected(false);
       });
 
-      socket.on('order:new', (order: any) => {
-        playKitchenChime();
-        toast.info('New Order Received', {
-          description: `Order #${order?.formattedBookingId || order?.orderReference || ''} received.`,
-        });
+      socket.on('order:new', () => {
         loadOrders();
       });
 
@@ -181,9 +172,6 @@ export default function RestaurantOrdersPage() {
     setActionLoading(orderId);
     try {
       await foodGrocerySupplierService.acceptOrder(orderId);
-      toast.success('Order Accepted', {
-        description: 'Order moved to preparation.',
-      });
       await loadOrders();
     } catch (err: any) {
       toast.error('Failed to accept order', {
@@ -198,15 +186,6 @@ export default function RestaurantOrdersPage() {
     setActionLoading(orderId);
     try {
       await foodGrocerySupplierService.updatePreparation(orderId, stage);
-      toast.success(
-        stage === 'ready' ? 'Order Ready for Pickup' : 'Order Preparing',
-        {
-          description:
-            stage === 'ready'
-              ? 'Courier notified for pickup.'
-              : 'Order sent to kitchen for preparation.',
-        }
-      );
       await loadOrders();
     } catch (err: any) {
       toast.error('Failed to update order', {
@@ -222,9 +201,6 @@ export default function RestaurantOrdersPage() {
     setActionLoading(cancelModalOrder.id);
     try {
       await foodGrocerySupplierService.cancelOrder(cancelModalOrder.id, reason);
-      toast.success('Order Cancelled', {
-        description: 'Customer and courier have been notified.',
-      });
       setCancelModalOrder(null);
       setSelectedOrder(null);
       await loadOrders();
@@ -283,7 +259,8 @@ export default function RestaurantOrdersPage() {
             onClick={() => {
               const next = !soundEnabled;
               setSoundEnabled(next);
-              if (next) playKitchenChime();
+              setNotificationSoundEnabled(next);
+              if (next) playNotificationSound(true);
               toast.info(next ? 'Order audio chime enabled' : 'Order audio muted');
             }}
             className={cn(
@@ -455,6 +432,13 @@ export default function RestaurantOrdersPage() {
                     )}
                   </div>
 
+                  {order.deliveryInstructions && order.deliveryInstructions.trim() && (
+                    <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs">
+                      <span className="font-bold text-amber-400 shrink-0">Customer Note:</span>
+                      <span className="text-amber-200">{order.deliveryInstructions}</span>
+                    </div>
+                  )}
+
                   {order.pickupPin && (
                     <div className="mt-3 flex items-center gap-2 rounded-lg border border-[#FCD223]/20 bg-[#FCD223]/5 p-2 text-xs">
                       <KeyRound className="h-4 w-4 text-[#FCD223]" />
@@ -530,7 +514,7 @@ export default function RestaurantOrdersPage() {
                     </div>
                   )}
 
-                  {(isNew || isAccepted || isPreparing || isReady) && (
+                  {isNew && (
                     <Button
                       size="sm"
                       variant="outline"

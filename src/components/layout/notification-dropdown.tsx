@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 
 import { useAuthStore } from '@/stores/auth.store';
+import { playNotificationSound } from '@/lib/notification-sound';
 
 function isNotificationMatchingService(
   data?: Record<string, any>,
@@ -126,10 +127,61 @@ function isNotificationMatchingService(
       module.includes('car-rental') ||
       module.includes('bike-rental') ||
       module.includes('quick-service') ||
+      module.includes('restaurant') ||
+      module.includes('grocery') ||
       notifService === 'AIRPORT_TRANSFER' ||
       notifService === 'CAR_RENTAL' ||
       notifService === 'BIKE_RENTAL' ||
-      notifService === 'QUICK_SERVICES'
+      notifService === 'QUICK_SERVICES' ||
+      notifService === 'RESTAURANTS' ||
+      notifService === 'GROCERY_STORES'
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  if (current === 'RESTAURANTS' || current === 'RESTAURANT' || current === 'FOOD_DELIVERY') {
+    const notifSvcType = String(data?.serviceType || '').toUpperCase();
+    if (
+      module.includes('airport') ||
+      module.includes('car-rental') ||
+      module.includes('bike-rental') ||
+      module.includes('quick-service') ||
+      module.includes('grocery') ||
+      notifService === 'AIRPORT_TRANSFER' ||
+      notifService === 'CAR_RENTAL' ||
+      notifService === 'BIKE_RENTAL' ||
+      notifService === 'QUICK_SERVICES' ||
+      notifService === 'CAB' ||
+      notifService === 'GROCERY_STORES' ||
+      notifSvcType === 'GROCERY_DELIVERY'
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  if (
+    current === 'GROCERY_STORES' ||
+    current === 'GROCERY_STORE' ||
+    current === 'GROCERY' ||
+    current === 'GROCERY_DELIVERY'
+  ) {
+    const notifSvcType = String(data?.serviceType || '').toUpperCase();
+    if (
+      module.includes('airport') ||
+      module.includes('car-rental') ||
+      module.includes('bike-rental') ||
+      module.includes('quick-service') ||
+      module.includes('restaurant') ||
+      notifService === 'AIRPORT_TRANSFER' ||
+      notifService === 'CAR_RENTAL' ||
+      notifService === 'BIKE_RENTAL' ||
+      notifService === 'QUICK_SERVICES' ||
+      notifService === 'CAB' ||
+      notifService === 'RESTAURANTS' ||
+      notifSvcType === 'FOOD_DELIVERY'
     ) {
       return false;
     }
@@ -150,7 +202,12 @@ export function NotificationDropdown() {
   const [isLoading, setIsLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isOpenRef = useRef(isOpen);
+  const registeredServiceRef = useRef(registeredService);
   const seenNotificationKeys = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    registeredServiceRef.current = registeredService;
+  }, [registeredService]);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -305,21 +362,36 @@ export function NotificationDropdown() {
     const body = notification.body || notification.notification?.body || '';
 
     // Filter out notifications that don't match this supplier's registered service
-    if (!isNotificationMatchingService(notification.data, title, body, registeredService)) {
+    if (
+      !isNotificationMatchingService(
+        notification.data,
+        title,
+        body,
+        registeredServiceRef.current
+      )
+    ) {
       return;
     }
 
     const id = notification.id || notification.data?.notificationId || `${title}:${body}`;
-    const dedupeKey = `${id}:${title}:${body}`;
+    const orderId = notification.data?.orderId || notification.data?.bookingId;
+    const contentKey = orderId ? `entity:${orderId}:${title}` : `text:${title}:${body}`;
+    const dedupeKey = `${id}:${contentKey}`;
 
-    // Suppress duplicate toasts and duplicate processing within 8 seconds
-    if (seenNotificationKeys.current.has(dedupeKey)) {
+    // Suppress duplicate toasts, sounds, and duplicate processing within 10 seconds
+    // (covers Socket.IO + FCM delivering the same notification with different IDs)
+    if (
+      seenNotificationKeys.current.has(dedupeKey) ||
+      seenNotificationKeys.current.has(contentKey)
+    ) {
       return;
     }
     seenNotificationKeys.current.add(dedupeKey);
+    seenNotificationKeys.current.add(contentKey);
     setTimeout(() => {
       seenNotificationKeys.current.delete(dedupeKey);
-    }, 8000);
+      seenNotificationKeys.current.delete(contentKey);
+    }, 10000);
 
     const newNotif: NotificationItem = {
       id: notification.id || `notif_${Date.now()}`,
@@ -333,9 +405,12 @@ export function NotificationDropdown() {
 
     const action = getActionFromData(notification.data);
 
+    // Play sound alert if enabled in Notification Settings
+    playNotificationSound();
+
     // Show toast with deterministic id to guarantee Sonner never stacks duplicates
     toast(title, {
-      id: `toast-${id}`,
+      id: `toast-${contentKey}`,
       description: body,
       icon: <Bell className="h-4 w-4 text-[#FFD700]" />,
       action: action ? {
@@ -409,19 +484,45 @@ export function NotificationDropdown() {
     const API_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
     const baseUrl = API_URL.replace(/\/v1$/, '');
     const socket: Socket = io(`${baseUrl}/supplier`, {
+      path: '/socket.io/',
       auth: { token },
       transports: ['websocket'],
+      reconnectionAttempts: 10,
+      reconnectionDelay: 2000,
     });
 
     socket.on('notification:in_app', (notification: any) => {
       handleIncomingNotification(notification);
     });
 
+    socket.on('order:new', (order: any) => {
+      const orderId = order?.id || order?.orderId;
+      const ref = order?.formattedBookingId || order?.orderReference || '';
+      const isGrocery = String(order?.serviceType || '').toUpperCase().includes('GROCERY');
+      const title = `${isGrocery ? 'New Grocery Order' : 'New Restaurant Order'}${ref ? ` • ${ref}` : ''}`;
+      const body = order?.customerName
+        ? `${order.customerName} • €${Number(order?.totalAmount ?? 0).toFixed(2)}`
+        : `Order ${ref || ''} received.`.trim();
+
+      handleIncomingNotification({
+        id: orderId ? `order-new-${orderId}` : undefined,
+        title,
+        body,
+        type: 'ORDER',
+        data: {
+          orderId,
+          serviceType: order?.serviceType || (isGrocery ? 'GROCERY_DELIVERY' : 'FOOD_DELIVERY'),
+          module: isGrocery ? 'grocery-stores' : 'restaurants',
+        },
+      });
+    });
+
     return () => {
       socket.off('notification:in_app');
+      socket.off('order:new');
       socket.disconnect();
     };
-  }, []);
+  }, [user?.id, registeredService]);
 
   // Mark all as read
   const handleMarkAllRead = async () => {

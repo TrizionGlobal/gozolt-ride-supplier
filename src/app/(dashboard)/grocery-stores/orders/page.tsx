@@ -2,6 +2,12 @@
 
 import { useState, useEffect, useRef } from 'react';
 import {
+  isNotificationSoundEnabled,
+  setNotificationSoundEnabled,
+  NOTIFICATION_SOUND_EVENT,
+  playNotificationSound,
+} from '@/lib/notification-sound';
+import {
   ClipboardList,
   Clock,
   CheckCircle2,
@@ -92,25 +98,8 @@ export default function GroceryOrdersPage() {
   const [pickedItems, setPickedItems] = useState<Record<string, boolean>>({});
 
   const playChime = () => {
-    if (!soundEnabled || typeof window === 'undefined') return;
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(659.25, ctx.currentTime);
-      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.6);
-    } catch (e) {
-      console.warn(e);
-    }
+    if (!soundEnabled) return;
+    playNotificationSound(true);
   };
 
   const loadOrders = async () => {
@@ -125,6 +114,12 @@ export default function GroceryOrdersPage() {
   };
 
   useEffect(() => {
+    setSoundEnabled(isNotificationSoundEnabled());
+    const onSoundChange = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      setSoundEnabled(typeof detail === 'boolean' ? detail : isNotificationSoundEnabled());
+    };
+    window.addEventListener(NOTIFICATION_SOUND_EVENT, onSoundChange);
     loadOrders();
     const interval = setInterval(loadOrders, 8000);
 
@@ -153,11 +148,7 @@ export default function GroceryOrdersPage() {
         setIsSocketConnected(false);
       });
 
-      socket.on('order:new', (order: any) => {
-        playChime();
-        toast.info('New Grocery Order Received!', {
-          description: `Order #${order?.formattedBookingId || order?.orderReference || ''} received.`,
-        });
+      socket.on('order:new', () => {
         loadOrders();
       });
 
@@ -189,19 +180,12 @@ export default function GroceryOrdersPage() {
     setActionLoading(orderId);
     try {
       await foodGrocerySupplierService.acceptOrder(orderId);
-      toast.success('Order Accepted', {
-        description: 'Picker assigned. Grocery items can now be checked off.',
-      });
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: 'PREPARING' } : o))
       );
-    } catch {
-      // optimistic
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: 'PREPARING' } : o))
-      );
-      toast.success('Order Accepted (Live)', {
-        description: 'Started picking items from supermarket shelves.',
+    } catch (err: any) {
+      toast.error('Failed to accept order', {
+        description: err?.response?.data?.message || 'Please try again.',
       });
     } finally {
       setActionLoading(null);
@@ -212,18 +196,12 @@ export default function GroceryOrdersPage() {
     setActionLoading(orderId);
     try {
       await foodGrocerySupplierService.updatePreparation(orderId, 'ready');
-      toast.success('Bags Packed & Ready', {
-        description: 'Courier notified to collect order at store pickup counter.',
-      });
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: 'READY_FOR_PICKUP' } : o))
       );
-    } catch {
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: 'READY_FOR_PICKUP' } : o))
-      );
-      toast.success('Order Packed & Sealed', {
-        description: 'Placed at express counter for driver verification.',
+    } catch (err: any) {
+      toast.error('Failed to update order', {
+        description: err?.response?.data?.message || 'Please try again.',
       });
     } finally {
       setActionLoading(null);
@@ -235,9 +213,6 @@ export default function GroceryOrdersPage() {
     setActionLoading(cancelModalOrder.id);
     try {
       await foodGrocerySupplierService.cancelOrder(cancelModalOrder.id, reason);
-      toast.success('Order Cancelled', {
-        description: 'Customer and courier have been notified.',
-      });
       setCancelModalOrder(null);
       setSelectedOrder(null);
       await loadOrders();
@@ -287,7 +262,12 @@ export default function GroceryOrdersPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setSoundEnabled(!soundEnabled)}
+            onClick={() => {
+              const next = !soundEnabled;
+              setSoundEnabled(next);
+              setNotificationSoundEnabled(next);
+              if (next) playNotificationSound(true);
+            }}
             className="rounded-xl border-white/10 bg-[#121214] text-white hover:bg-white/5"
           >
             {soundEnabled ? (
@@ -537,6 +517,13 @@ export default function GroceryOrdersPage() {
                       </div>
                     </div>
 
+                    {order.deliveryInstructions && order.deliveryInstructions.trim() && (
+                      <div className="mb-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs">
+                        <span className="font-bold text-amber-400 shrink-0">Customer Note:</span>
+                        <span className="text-amber-200">{order.deliveryInstructions}</span>
+                      </div>
+                    )}
+
                     {order.pickupPin && (
                       <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/10">
                         <KeyRound className="h-3.5 w-3.5 text-[#FCD223]" />
@@ -608,7 +595,7 @@ export default function GroceryOrdersPage() {
                     </Badge>
                   )}
 
-                  {(isNew || isPicking || isReady) && (
+                  {isNew && (
                     <Button
                       size="sm"
                       variant="outline"

@@ -13,6 +13,7 @@ export interface SupplierOrder {
   customerName: string;
   customerPhone?: string;
   deliveryAddress?: any;
+  deliveryInstructions?: string | null;
   driverName?: string | null;
   driverPhone?: string | null;
   items: Array<{

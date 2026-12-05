@@ -148,16 +148,7 @@ export default function GroceryOrdersPage() {
         setIsSocketConnected(false);
       });
 
-      socket.on('order:new', (order: any) => {
-        playChime();
-        const ref = order?.formattedBookingId || order?.orderReference || '';
-        const orderKey = order?.id || order?.orderId || ref;
-        toast.info(ref ? `New Grocery Order • ${ref}` : 'New Grocery Order Received!', {
-          id: `order-new-${orderKey}`,
-          description: order?.customerName
-            ? `${order.customerName} • €${Number(order.totalAmount ?? 0).toFixed(2)}`
-            : `Order #${ref} received.`,
-        });
+      socket.on('order:new', () => {
         loadOrders();
       });
 
@@ -189,19 +180,12 @@ export default function GroceryOrdersPage() {
     setActionLoading(orderId);
     try {
       await foodGrocerySupplierService.acceptOrder(orderId);
-      toast.success('Order Accepted', {
-        description: 'Picker assigned. Grocery items can now be checked off.',
-      });
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: 'PREPARING' } : o))
       );
-    } catch {
-      // optimistic
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: 'PREPARING' } : o))
-      );
-      toast.success('Order Accepted (Live)', {
-        description: 'Started picking items from supermarket shelves.',
+    } catch (err: any) {
+      toast.error('Failed to accept order', {
+        description: err?.response?.data?.message || 'Please try again.',
       });
     } finally {
       setActionLoading(null);
@@ -212,18 +196,12 @@ export default function GroceryOrdersPage() {
     setActionLoading(orderId);
     try {
       await foodGrocerySupplierService.updatePreparation(orderId, 'ready');
-      toast.success('Bags Packed & Ready', {
-        description: 'Courier notified to collect order at store pickup counter.',
-      });
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: 'READY_FOR_PICKUP' } : o))
       );
-    } catch {
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: 'READY_FOR_PICKUP' } : o))
-      );
-      toast.success('Order Packed & Sealed', {
-        description: 'Placed at express counter for driver verification.',
+    } catch (err: any) {
+      toast.error('Failed to update order', {
+        description: err?.response?.data?.message || 'Please try again.',
       });
     } finally {
       setActionLoading(null);
@@ -235,9 +213,6 @@ export default function GroceryOrdersPage() {
     setActionLoading(cancelModalOrder.id);
     try {
       await foodGrocerySupplierService.cancelOrder(cancelModalOrder.id, reason);
-      toast.success('Order Cancelled', {
-        description: 'Customer and courier have been notified.',
-      });
       setCancelModalOrder(null);
       setSelectedOrder(null);
       await loadOrders();
@@ -542,6 +517,13 @@ export default function GroceryOrdersPage() {
                       </div>
                     </div>
 
+                    {order.deliveryInstructions && order.deliveryInstructions.trim() && (
+                      <div className="mb-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs">
+                        <span className="font-bold text-amber-400 shrink-0">Customer Note:</span>
+                        <span className="text-amber-200">{order.deliveryInstructions}</span>
+                      </div>
+                    )}
+
                     {order.pickupPin && (
                       <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/10">
                         <KeyRound className="h-3.5 w-3.5 text-[#FCD223]" />
@@ -613,7 +595,7 @@ export default function GroceryOrdersPage() {
                     </Badge>
                   )}
 
-                  {(isNew || isPicking || isReady) && (
+                  {isNew && (
                     <Button
                       size="sm"
                       variant="outline"

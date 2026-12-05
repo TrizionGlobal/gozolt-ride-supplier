@@ -32,6 +32,7 @@ import {
   Smartphone,
   CheckCircle,
   XCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -102,6 +103,7 @@ export default function GroceryDeliveryPage() {
   const [prepMaxMins, setPrepMaxMins] = useState('20');
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
   const [isSavingConfig, setIsSavingConfig] = useState(false);
+  const [isConfirmingHandover, setIsConfirmingHandover] = useState(false);
 
   // Helper to extract minute range like "25–35 min" or single "25 min"
   const parseMinuteRange = (str?: string | null, defaultMin = 25, defaultMax = 35) => {
@@ -293,7 +295,7 @@ export default function GroceryDeliveryPage() {
 
   // Confirm Handover
   const confirmHandover = async () => {
-    if (!selectedOrderForHandover) return;
+    if (!selectedOrderForHandover || isConfirmingHandover) return;
     if (
       selectedOrderForHandover.collectionPin !== '—' &&
       enteredPin.trim() !== selectedOrderForHandover.collectionPin
@@ -304,6 +306,7 @@ export default function GroceryDeliveryPage() {
       return;
     }
 
+    setIsConfirmingHandover(true);
     try {
       await foodGrocerySupplierService.confirmHandover(
         selectedOrderForHandover.id,
@@ -311,6 +314,8 @@ export default function GroceryDeliveryPage() {
       );
     } catch {
       // Optimistic update continues
+    } finally {
+      setIsConfirmingHandover(false);
     }
 
     setOrders((prev) =>
@@ -326,9 +331,6 @@ export default function GroceryDeliveryPage() {
       )
     );
 
-    toast.success(`Handover Verified for ${selectedOrderForHandover.orderNumber}`, {
-      description: `Bags released to courier ${selectedOrderForHandover.driverName}. Customer notified order is on the way!`,
-    });
     setIsHandoverModalOpen(false);
   };
 
@@ -809,7 +811,14 @@ export default function GroceryDeliveryPage() {
                           ) : (
                             <Button
                               size="sm"
-                              disabled={!order.driverPhone}
+                              disabled={!order.driverPhone || order.orderStatus !== 'READY_FOR_PICKUP'}
+                              title={
+                                !order.driverPhone
+                                  ? 'Awaiting driver assignment'
+                                  : order.orderStatus !== 'READY_FOR_PICKUP'
+                                    ? 'Mark order as Ready for Pickup first'
+                                    : undefined
+                              }
                               onClick={() => openHandoverModal(order)}
                               className="bg-[#FCD223] text-black font-bold hover:bg-[#FCD223]/90 disabled:opacity-40 disabled:cursor-not-allowed text-xs shadow-md shadow-[#FCD223]/10"
                             >
@@ -975,8 +984,17 @@ export default function GroceryDeliveryPage() {
                 disabled={isSavingConfig}
                 className="bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 text-xs shrink-0 shadow-md shadow-[#FCD223]/10"
               >
-                <Save className="mr-1.5 h-3.5 w-3.5" />
-                {isSavingConfig ? 'Saving Changes...' : 'Save Configuration'}
+                {isSavingConfig ? (
+                  <>
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    Saving Changes...
+                  </>
+                ) : (
+                  <>
+                    <Save className="mr-1.5 h-3.5 w-3.5" />
+                    Save Configuration
+                  </>
+                )}
               </Button>
             </div>
 
@@ -1132,6 +1150,7 @@ export default function GroceryDeliveryPage() {
             <Button
               type="button"
               variant="outline"
+              disabled={isConfirmingHandover}
               onClick={() => setIsHandoverModalOpen(false)}
               className="rounded-xl border-white/10 text-zinc-400 hover:text-white"
             >
@@ -1140,10 +1159,17 @@ export default function GroceryDeliveryPage() {
             <Button
               type="button"
               onClick={confirmHandover}
-              disabled={enteredPin.length < 4}
-              className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90"
+              disabled={enteredPin.trim().length < 4 || isConfirmingHandover}
+              className="rounded-xl bg-[#FCD223] font-bold text-black hover:bg-[#FCD223]/90 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Confirm Handover
+              {isConfirmingHandover ? (
+                <>
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  Confirming Handover...
+                </>
+              ) : (
+                'Confirm Handover'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

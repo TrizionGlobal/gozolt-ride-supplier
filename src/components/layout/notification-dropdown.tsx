@@ -162,7 +162,12 @@ function isNotificationMatchingService(
     return true;
   }
 
-  if (current === 'GROCERY_STORES' || current === 'GROCERY' || current === 'GROCERY_DELIVERY') {
+  if (
+    current === 'GROCERY_STORES' ||
+    current === 'GROCERY_STORE' ||
+    current === 'GROCERY' ||
+    current === 'GROCERY_DELIVERY'
+  ) {
     const notifSvcType = String(data?.serviceType || '').toUpperCase();
     if (
       module.includes('airport') ||
@@ -197,7 +202,12 @@ export function NotificationDropdown() {
   const [isLoading, setIsLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isOpenRef = useRef(isOpen);
+  const registeredServiceRef = useRef(registeredService);
   const seenNotificationKeys = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    registeredServiceRef.current = registeredService;
+  }, [registeredService]);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -352,7 +362,14 @@ export function NotificationDropdown() {
     const body = notification.body || notification.notification?.body || '';
 
     // Filter out notifications that don't match this supplier's registered service
-    if (!isNotificationMatchingService(notification.data, title, body, registeredService)) {
+    if (
+      !isNotificationMatchingService(
+        notification.data,
+        title,
+        body,
+        registeredServiceRef.current
+      )
+    ) {
       return;
     }
 
@@ -467,19 +484,45 @@ export function NotificationDropdown() {
     const API_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
     const baseUrl = API_URL.replace(/\/v1$/, '');
     const socket: Socket = io(`${baseUrl}/supplier`, {
+      path: '/socket.io/',
       auth: { token },
       transports: ['websocket'],
+      reconnectionAttempts: 10,
+      reconnectionDelay: 2000,
     });
 
     socket.on('notification:in_app', (notification: any) => {
       handleIncomingNotification(notification);
     });
 
+    socket.on('order:new', (order: any) => {
+      const orderId = order?.id || order?.orderId;
+      const ref = order?.formattedBookingId || order?.orderReference || '';
+      const isGrocery = String(order?.serviceType || '').toUpperCase().includes('GROCERY');
+      const title = `${isGrocery ? 'New Grocery Order' : 'New Restaurant Order'}${ref ? ` • ${ref}` : ''}`;
+      const body = order?.customerName
+        ? `${order.customerName} • €${Number(order?.totalAmount ?? 0).toFixed(2)}`
+        : `Order ${ref || ''} received.`.trim();
+
+      handleIncomingNotification({
+        id: orderId ? `order-new-${orderId}` : undefined,
+        title,
+        body,
+        type: 'ORDER',
+        data: {
+          orderId,
+          serviceType: order?.serviceType || (isGrocery ? 'GROCERY_DELIVERY' : 'FOOD_DELIVERY'),
+          module: isGrocery ? 'grocery-stores' : 'restaurants',
+        },
+      });
+    });
+
     return () => {
       socket.off('notification:in_app');
+      socket.off('order:new');
       socket.disconnect();
     };
-  }, []);
+  }, [user?.id, registeredService]);
 
   // Mark all as read
   const handleMarkAllRead = async () => {

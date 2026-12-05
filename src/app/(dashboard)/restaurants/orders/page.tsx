@@ -146,16 +146,7 @@ export default function RestaurantOrdersPage() {
         setIsSocketConnected(false);
       });
 
-      socket.on('order:new', (order: any) => {
-        playKitchenChime();
-        const ref = order?.formattedBookingId || order?.orderReference || '';
-        const orderKey = order?.id || order?.orderId || ref;
-        toast.info(ref ? `New Restaurant Order • ${ref}` : 'New Order Received', {
-          id: `order-new-${orderKey}`,
-          description: order?.customerName
-            ? `${order.customerName} • €${Number(order.totalAmount ?? 0).toFixed(2)}`
-            : `Order #${ref} received.`,
-        });
+      socket.on('order:new', () => {
         loadOrders();
       });
 
@@ -181,9 +172,6 @@ export default function RestaurantOrdersPage() {
     setActionLoading(orderId);
     try {
       await foodGrocerySupplierService.acceptOrder(orderId);
-      toast.success('Order Accepted', {
-        description: 'Order moved to preparation.',
-      });
       await loadOrders();
     } catch (err: any) {
       toast.error('Failed to accept order', {
@@ -198,15 +186,6 @@ export default function RestaurantOrdersPage() {
     setActionLoading(orderId);
     try {
       await foodGrocerySupplierService.updatePreparation(orderId, stage);
-      toast.success(
-        stage === 'ready' ? 'Order Ready for Pickup' : 'Order Preparing',
-        {
-          description:
-            stage === 'ready'
-              ? 'Courier notified for pickup.'
-              : 'Order sent to kitchen for preparation.',
-        }
-      );
       await loadOrders();
     } catch (err: any) {
       toast.error('Failed to update order', {
@@ -222,9 +201,6 @@ export default function RestaurantOrdersPage() {
     setActionLoading(cancelModalOrder.id);
     try {
       await foodGrocerySupplierService.cancelOrder(cancelModalOrder.id, reason);
-      toast.success('Order Cancelled', {
-        description: 'Customer and courier have been notified.',
-      });
       setCancelModalOrder(null);
       setSelectedOrder(null);
       await loadOrders();
@@ -456,6 +432,13 @@ export default function RestaurantOrdersPage() {
                     )}
                   </div>
 
+                  {order.deliveryInstructions && order.deliveryInstructions.trim() && (
+                    <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs">
+                      <span className="font-bold text-amber-400 shrink-0">Customer Note:</span>
+                      <span className="text-amber-200">{order.deliveryInstructions}</span>
+                    </div>
+                  )}
+
                   {order.pickupPin && (
                     <div className="mt-3 flex items-center gap-2 rounded-lg border border-[#FCD223]/20 bg-[#FCD223]/5 p-2 text-xs">
                       <KeyRound className="h-4 w-4 text-[#FCD223]" />
@@ -531,7 +514,7 @@ export default function RestaurantOrdersPage() {
                     </div>
                   )}
 
-                  {(isNew || isAccepted || isPreparing || isReady) && (
+                  {isNew && (
                     <Button
                       size="sm"
                       variant="outline"

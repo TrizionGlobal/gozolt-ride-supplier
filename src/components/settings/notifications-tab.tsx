@@ -5,6 +5,11 @@ import { toast } from 'sonner';
 import { settingsService } from '@/services/settings/settings.service';
 import { ToggleSwitch } from '@/components/settings/toggle-switch';
 import { requestNotificationPermission } from '@/lib/firebase';
+import {
+  isNotificationSoundEnabled,
+  setNotificationSoundEnabled,
+  playNotificationSound,
+} from '@/lib/notification-sound';
 import type { NotificationPreferences } from '@/types';
 
 const TOGGLE_CONFIG: { key: keyof NotificationPreferences; label: string; description: string }[] = [
@@ -17,6 +22,7 @@ const TOGGLE_CONFIG: { key: keyof NotificationPreferences; label: string; descri
 
 export function NotificationsTab() {
   const [isLoading, setIsLoading] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [prefs, setPrefs] = useState<NotificationPreferences>({
     emailNotifications: true,
     smsNotifications: false,
@@ -26,6 +32,7 @@ export function NotificationsTab() {
   });
 
   useEffect(() => {
+    setSoundEnabled(isNotificationSoundEnabled());
     const loadPrefs = async () => {
       try {
         const data = await settingsService.getNotificationPreferences();
@@ -107,6 +114,19 @@ export function NotificationsTab() {
             description={description}
           />
         ))}
+        <ToggleSwitch
+          enabled={soundEnabled}
+          onChange={(val) => {
+            setSoundEnabled(val);
+            setNotificationSoundEnabled(val);
+            if (val) {
+              playNotificationSound(true);
+            }
+            toast.success(val ? 'Notification sound enabled' : 'Notification sound muted');
+          }}
+          label="Notification Sound"
+          description="Play a sound alert when new order notifications arrive"
+        />
       </div>
     </div>
   );

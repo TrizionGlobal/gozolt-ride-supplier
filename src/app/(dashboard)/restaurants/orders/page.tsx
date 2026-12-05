@@ -2,6 +2,12 @@
 
 import { useState, useEffect, useRef } from 'react';
 import {
+  isNotificationSoundEnabled,
+  setNotificationSoundEnabled,
+  NOTIFICATION_SOUND_EVENT,
+  playNotificationSound,
+} from '@/lib/notification-sound';
+import {
   ClipboardList,
   Clock,
   CheckCircle2,
@@ -89,25 +95,8 @@ export default function RestaurantOrdersPage() {
   const socketRef = useRef<Socket | null>(null);
 
   const playKitchenChime = () => {
-    if (!soundEnabled || typeof window === 'undefined') return;
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.6);
-    } catch (e) {
-      console.warn(e);
-    }
+    if (!soundEnabled) return;
+    playNotificationSound(true);
   };
 
   const loadOrders = async () => {
@@ -122,6 +111,12 @@ export default function RestaurantOrdersPage() {
   };
 
   useEffect(() => {
+    setSoundEnabled(isNotificationSoundEnabled());
+    const onSoundChange = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      setSoundEnabled(typeof detail === 'boolean' ? detail : isNotificationSoundEnabled());
+    };
+    window.addEventListener(NOTIFICATION_SOUND_EVENT, onSoundChange);
     setIsLoading(true);
     loadOrders();
     const interval = setInterval(loadOrders, 8000);
@@ -153,8 +148,13 @@ export default function RestaurantOrdersPage() {
 
       socket.on('order:new', (order: any) => {
         playKitchenChime();
-        toast.info('New Order Received', {
-          description: `Order #${order?.formattedBookingId || order?.orderReference || ''} received.`,
+        const ref = order?.formattedBookingId || order?.orderReference || '';
+        const orderKey = order?.id || order?.orderId || ref;
+        toast.info(ref ? `New Restaurant Order • ${ref}` : 'New Order Received', {
+          id: `order-new-${orderKey}`,
+          description: order?.customerName
+            ? `${order.customerName} • €${Number(order.totalAmount ?? 0).toFixed(2)}`
+            : `Order #${ref} received.`,
         });
         loadOrders();
       });
@@ -283,7 +283,8 @@ export default function RestaurantOrdersPage() {
             onClick={() => {
               const next = !soundEnabled;
               setSoundEnabled(next);
-              if (next) playKitchenChime();
+              setNotificationSoundEnabled(next);
+              if (next) playNotificationSound(true);
               toast.info(next ? 'Order audio chime enabled' : 'Order audio muted');
             }}
             className={cn(

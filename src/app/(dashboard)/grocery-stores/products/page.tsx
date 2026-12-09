@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { capitalizeWords } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import {
@@ -141,11 +142,6 @@ function GroceryProductsContent() {
   // Image upload refs & handlers
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
-
-  const capitalizeFirst = (text: string) => {
-    if (!text) return text;
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  };
 
   const handleProductImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -899,10 +895,10 @@ function GroceryProductsContent() {
                 </label>
                 <Input
                   value={formName}
-                  onChange={(e) => setFormName(capitalizeFirst(e.target.value))}
+                  onChange={(e) => setFormName(capitalizeWords(e.target.value))}
                   maxLength={70}
                   placeholder="Enter Product Name"
-                  className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223] text-xs placeholder:text-xs"
+                  className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223] text-xs placeholder:text-xs"
                   required
                 />
               </div>
@@ -913,7 +909,7 @@ function GroceryProductsContent() {
                 </label>
                 <Input
                   value={formBrandName}
-                  onChange={(e) => setFormBrandName(capitalizeFirst(e.target.value))}
+                  onChange={(e) => setFormBrandName(capitalizeWords(e.target.value))}
                   maxLength={50}
                   placeholder="Enter Brand Name"
                   className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
@@ -1169,10 +1165,10 @@ function GroceryProductsContent() {
                 </label>
                 <Input
                   value={formName}
-                  onChange={(e) => setFormName(capitalizeFirst(e.target.value))}
+                  onChange={(e) => setFormName(capitalizeWords(e.target.value))}
                   maxLength={70}
                   placeholder="Enter Product Name"
-                  className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223] text-xs placeholder:text-xs"
+                  className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223] text-xs placeholder:text-xs"
                   required
                 />
               </div>
@@ -1183,7 +1179,7 @@ function GroceryProductsContent() {
                 </label>
                 <Input
                   value={formBrandName}
-                  onChange={(e) => setFormBrandName(capitalizeFirst(e.target.value))}
+                  onChange={(e) => setFormBrandName(capitalizeWords(e.target.value))}
                   maxLength={50}
                   placeholder="Enter Brand Name"
                   className="bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"

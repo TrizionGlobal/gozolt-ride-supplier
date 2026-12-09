@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
+import { capitalizeWords } from '@/lib/utils';
 
 const step3Schema = z.object({
   supplierAccountHolder: z
@@ -76,8 +77,12 @@ export function Step3BankInfo({ defaultValues, onNext, onPrevious }: Step3Props)
           <Input
             placeholder="Enter Account Holder Name"
             maxLength={20}
-            className={`${inputClassName} capitalize`}
-            {...register('supplierAccountHolder')}
+            className={inputClassName}
+            {...register('supplierAccountHolder', {
+              onChange: (e) => {
+                e.target.value = capitalizeWords(e.target.value);
+              },
+            })}
           />
           {errors.supplierAccountHolder && <p className="mt-1 text-xs text-red-500">{errors.supplierAccountHolder.message}</p>}
         </div>
@@ -89,8 +94,12 @@ export function Step3BankInfo({ defaultValues, onNext, onPrevious }: Step3Props)
           <Input
             placeholder="Enter Bank Name"
             maxLength={30}
-            className={`${inputClassName} capitalize`}
-            {...register('supplierBankName')}
+            className={inputClassName}
+            {...register('supplierBankName', {
+              onChange: (e) => {
+                e.target.value = capitalizeWords(e.target.value);
+              },
+            })}
           />
           {errors.supplierBankName && <p className="mt-1 text-xs text-red-500">{errors.supplierBankName.message}</p>}
         </div>

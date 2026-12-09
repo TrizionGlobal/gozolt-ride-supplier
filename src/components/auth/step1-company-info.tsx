@@ -304,7 +304,7 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
             <Input
               placeholder="Enter Company Name"
               maxLength={30}
-              className={`${inputClassName} capitalize`}
+              className={inputClassName}
               {...register('companyName', {
                 onChange: (e) => {
                   e.target.value = capitalizeWords(e.target.value);
@@ -373,7 +373,7 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
           <Input
             placeholder="Enter Full Name"
             maxLength={20}
-            className={`${inputClassName} capitalize`}
+            className={inputClassName}
             {...register('ownerName', {
               onChange: (e) => {
                 e.target.value = capitalizeWords(e.target.value);
@@ -419,7 +419,7 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
             <Input
               placeholder="Enter Full Address"
               maxLength={30}
-              className={`${inputClassName} capitalize`}
+              className={inputClassName}
               {...register('address', {
                 onChange: (e) => {
                   e.target.value = capitalizeWords(e.target.value);
@@ -434,7 +434,7 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
             </label>
             <Input
               placeholder="Enter City"
-              className={`${inputClassName} capitalize`}
+              className={inputClassName}
               {...register('city', {
                 onChange: (e) => {
                   e.target.value = capitalizeWords(e.target.value);
@@ -453,7 +453,7 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
             <Input
               placeholder="Enter Country"
               maxLength={15}
-              className={`${inputClassName} capitalize`}
+              className={inputClassName}
               {...register('country', {
                 onChange: (e) => {
                   e.target.value = capitalizeWords(e.target.value);
@@ -536,7 +536,7 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
                   value={customStoreType}
                   maxLength={30}
                   placeholder="e.g. Pet Store, Spice Shop"
-                  className={`${inputClassName} capitalize`}
+                  className={inputClassName}
                   onChange={(e) => {
                     const formatted = capitalizeWords(e.target.value).slice(0, 30);
                     setCustomStoreType(formatted);

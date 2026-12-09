@@ -6,6 +6,7 @@ import { Plus, Trash2, Save, X, Check, Loader2, UploadCloud, ChevronDown, Star, 
 import { toast } from 'sonner';
 import { carRentalsService, CarRentalVehicle, ProtectionPackage, Addon, MileagePackage } from '@/services/car-rentals/car-rentals.service';
 import { useCarRentalsStore } from '@/stores/car-rentals.store';
+import { capitalizeWords } from '@/lib/utils';
 
 interface Props {
   initialData?: CarRentalVehicle;
@@ -61,7 +62,6 @@ export function CarRentalForm({ initialData }: Props) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const capitalizeWords = (s: string) => s.split(' ').map(w => w ? w.charAt(0).toUpperCase() + w.slice(1) : '').join(' ');
   const formatPlate = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
   const formatDigits = (s: string) => s.replace(/[^0-9]/g, '').slice(0, 4);
 

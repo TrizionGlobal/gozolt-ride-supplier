@@ -859,7 +859,7 @@ export default function RestaurantCategoriesPage() {
                 placeholder="Enter Category Name"
                 value={formName}
                 onChange={(e) => setFormName(capitalizeWords(e.target.value))}
-                className="mt-1 border-white/10 bg-[#18181B] text-xs text-white capitalize"
+                className="mt-1 border-white/10 bg-[#18181B] text-xs text-white"
               />
             </div>
 

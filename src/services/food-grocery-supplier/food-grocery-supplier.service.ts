@@ -15,6 +15,7 @@ export interface SupplierOrder {
   deliveryAddress?: any;
   deliveryInstructions?: string | null;
   driverName?: string | null;
+  driverArrivedAtPickup?: boolean;
   driverPhone?: string | null;
   items: Array<{
     id: string;

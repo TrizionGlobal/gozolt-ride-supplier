@@ -165,6 +165,9 @@ export default function GroceryDeliveryPage() {
           } else if (o.status === 'COMPLETED') {
             deliveryStatus = 'IN_TRANSIT';
             handoverStatus = 'HANDED_OVER';
+          } else if (hasDriver && o.driverArrivedAtPickup) {
+            deliveryStatus = 'AT_SUPERMARKET';
+            handoverStatus = 'PICKING';
           } else if (hasDriver) {
             deliveryStatus = 'DRIVER_ARRIVING';
             handoverStatus = 'PICKING';

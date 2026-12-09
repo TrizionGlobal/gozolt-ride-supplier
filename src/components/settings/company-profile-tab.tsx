@@ -325,9 +325,7 @@ export function CompanyProfileTab() {
                 value={form[key] as string | number}
                 placeholder={`Enter ${label}`}
                 onChange={(e) => handleChange(key, e.target.value)}
-                className={`w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white placeholder-[#52525B] placeholder:normal-case outline-none focus:border-[#FACC15] transition-colors ${['companyName', 'address', 'city', 'country'].includes(key) ? 'capitalize' :
-                  ['registrationNumber', 'vatNumber', 'postalCode'].includes(key) ? 'uppercase' : ''
-                  }`}
+                className={`w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white placeholder-[#52525B] placeholder:normal-case outline-none focus:border-[#FACC15] transition-colors ${['registrationNumber', 'vatNumber', 'postalCode'].includes(key) ? 'uppercase' : ''}`}
                 min={type === 'number' ? 0 : undefined}
                 max={type === 'number' ? 100 : undefined}
                 maxLength={

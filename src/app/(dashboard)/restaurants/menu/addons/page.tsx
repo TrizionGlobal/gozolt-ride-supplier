@@ -264,7 +264,7 @@ export default function RestaurantAddonsPage() {
       setAddonRows(
         existing.map((a) => ({
           id: a.id,
-          name: a.name,
+          name: capitalizeWords(a.name),
           price: a.price.toFixed(2),
           isAvailable: a.isAvailable !== false,
         }))
@@ -287,7 +287,7 @@ export default function RestaurantAddonsPage() {
         setAddonRows(
           existing.map((a) => ({
             id: a.id,
-            name: a.name,
+            name: capitalizeWords(a.name),
             price: a.price.toFixed(2),
             isAvailable: a.isAvailable !== false,
           }))
@@ -310,7 +310,7 @@ export default function RestaurantAddonsPage() {
       setAddonRows(
         existing.map((a) => ({
           id: a.id,
-          name: a.name,
+          name: capitalizeWords(a.name),
           price: a.price.toFixed(2),
           isAvailable: a.isAvailable !== false,
         }))
@@ -364,7 +364,7 @@ export default function RestaurantAddonsPage() {
       await foodGrocerySupplierService.saveProductAddons(
         matchedDish.id,
         sortedValidRows.map((r) => ({
-          name: r.name.trim(),
+          name: capitalizeWords(r.name.trim()),
           price: parseFloat(r.price) || 0,
           isAvailable: r.isAvailable !== false,
         })),
@@ -812,7 +812,7 @@ export default function RestaurantAddonsPage() {
                           onChange={(e) =>
                             handleUpdateRow(idx, 'name', capitalizeWords(e.target.value))
                           }
-                          className="border-white/10 bg-[#18181B] text-xs placeholder:text-[10px] sm:placeholder:text-[11px] placeholder:text-zinc-500 text-white capitalize h-9"
+                          className="border-white/10 bg-[#18181B] text-xs placeholder:text-[10px] sm:placeholder:text-[11px] placeholder:text-zinc-500 text-white h-9"
                         />
                       </div>
 

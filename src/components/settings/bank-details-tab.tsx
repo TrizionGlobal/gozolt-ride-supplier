@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/auth.store';
 import { apiClient } from '@/lib/api-client';
+import { capitalizeWords } from '@/lib/utils';
 import { Landmark, Loader2, Lock } from 'lucide-react';
 
 export function BankDetailsTab() {
@@ -65,9 +66,9 @@ export function BankDetailsTab() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let { name, value } = e.target;
     if (name === 'supplierAccountHolder') {
-      value = value.slice(0, 20);
+      value = capitalizeWords(value).slice(0, 20);
     } else if (name === 'supplierBankName') {
-      value = value.slice(0, 30);
+      value = capitalizeWords(value).slice(0, 30);
     } else if (name === 'supplierAccountNumber' || name === 'supplierSwiftCode') {
       value = value.replace(/[^a-zA-Z0-9]/g, '').slice(0, 30).toUpperCase();
     }
@@ -127,7 +128,7 @@ export function BankDetailsTab() {
               disabled={isLocked}
               maxLength={20}
               placeholder="Enter Holder Name"
-              className="w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#FACC15] transition-colors disabled:opacity-50 disabled:cursor-not-allowed capitalize placeholder:normal-case"
+              className="w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#FACC15] transition-colors disabled:opacity-50 disabled:cursor-not-allowed placeholder:normal-case"
             />
           </div>
 
@@ -142,7 +143,7 @@ export function BankDetailsTab() {
               disabled={isLocked}
               maxLength={30}
               placeholder="Enter Bank Name"
-              className="w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#FACC15] transition-colors disabled:opacity-50 disabled:cursor-not-allowed capitalize placeholder:normal-case"
+              className="w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#FACC15] transition-colors disabled:opacity-50 disabled:cursor-not-allowed placeholder:normal-case"
             />
           </div>
 

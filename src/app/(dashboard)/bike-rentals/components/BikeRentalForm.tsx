@@ -6,6 +6,7 @@ import { Plus, Trash2, Save, X, Check, Loader2, ChevronDown, UploadCloud, Star, 
 import { toast } from 'sonner';
 import { bikeRentalsService, BikeRentalBike, ProtectionPackage, Addon, MileagePackage } from '@/services/bike-rentals/bike-rentals.service';
 import { useBikeRentalsStore } from '@/stores/bike-rentals.store';
+import { capitalizeWords } from '@/lib/utils';
 
 interface Props {
   initialData?: BikeRentalBike;
@@ -61,7 +62,6 @@ export function BikeRentalForm({ initialData }: Props) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const capitalizeWords = (s: string) => s.split(' ').map(w => w ? w.charAt(0).toUpperCase() + w.slice(1) : '').join(' ');
   const formatPlate = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
   const formatDigits = (s: string) => s.replace(/[^0-9]/g, '').slice(0, 4);
 

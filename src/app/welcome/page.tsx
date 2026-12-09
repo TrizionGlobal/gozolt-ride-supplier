@@ -59,7 +59,7 @@ const services = [
   },
   {
     type: 'RESTAURANT' as SupplierService,
-    title: 'Restaurants',
+    title: 'Food & Restaurants',
     description:
       'Manage restaurant profile, menus, dishes, variants and incoming food orders.',
     image: '/restaurants-service-icon.png',

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { capitalizeWords } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import {
@@ -82,11 +83,6 @@ export default function GroceryCategoriesPage() {
   // File upload refs & helpers
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
-
-  const capitalizeFirst = (text: string) => {
-    if (!text) return text;
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  };
 
   const handleCategoryImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -638,7 +634,7 @@ export default function GroceryCategoriesPage() {
               <Input
                 value={formName}
                 onChange={(e) => {
-                  const val = capitalizeFirst(e.target.value);
+                  const val = capitalizeWords(e.target.value);
                   setFormName(val);
                   if (!formSlug) {
                     setFormSlug(val.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
@@ -646,7 +642,7 @@ export default function GroceryCategoriesPage() {
                 }}
                 maxLength={50}
                 placeholder="Enter Category Name"
-                className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223]"
+                className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
                 required
               />
             </div>
@@ -813,10 +809,10 @@ export default function GroceryCategoriesPage() {
               </label>
               <Input
                 value={formName}
-                onChange={(e) => setFormName(capitalizeFirst(e.target.value))}
+                onChange={(e) => setFormName(capitalizeWords(e.target.value))}
                 maxLength={50}
                 placeholder="Enter Category Name"
-                className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223]"
+                className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
                 required
               />
             </div>

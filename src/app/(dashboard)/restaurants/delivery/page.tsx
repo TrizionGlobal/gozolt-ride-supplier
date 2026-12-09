@@ -165,6 +165,9 @@ export default function RestaurantDeliveryPage() {
           } else if (o.status === 'COMPLETED') {
             deliveryStatus = 'DELIVERED';
             handoverStatus = 'HANDED_OVER';
+          } else if (hasDriver && o.driverArrivedAtPickup) {
+            deliveryStatus = 'AT_RESTAURANT';
+            handoverStatus = 'PREPARING';
           } else if (hasDriver) {
             deliveryStatus = 'DRIVER_ARRIVING';
             handoverStatus = 'PREPARING';

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { capitalizeWords } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -170,11 +171,6 @@ function GroceryVariantsContent() {
   const [formPackSpec, setFormPackSpec] = useState('');
   const [formDisplayOrder, setFormDisplayOrder] = useState('');
   const [formIsAvailable, setFormIsAvailable] = useState(true);
-
-  const capitalizeFirst = (text: string) => {
-    if (!text) return text;
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  };
 
   // Filtered variants
   const filteredVariants = useMemo(() => {
@@ -630,10 +626,10 @@ function GroceryVariantsContent() {
               </label>
               <Input
                 value={formName}
-                onChange={(e) => setFormName(capitalizeFirst(e.target.value))}
+                onChange={(e) => setFormName(capitalizeWords(e.target.value))}
                 maxLength={60}
                 placeholder="Enter Variant Display Name"
-                className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223]"
+                className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
                 required
               />
             </div>
@@ -770,10 +766,10 @@ function GroceryVariantsContent() {
               </label>
               <Input
                 value={formName}
-                onChange={(e) => setFormName(capitalizeFirst(e.target.value))}
+                onChange={(e) => setFormName(capitalizeWords(e.target.value))}
                 maxLength={60}
                 placeholder="Enter Variant Display Name"
-                className="bg-[#18181B] border-white/10 text-white capitalize rounded-xl focus:border-[#FCD223]"
+                className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223]"
                 required
               />
             </div>

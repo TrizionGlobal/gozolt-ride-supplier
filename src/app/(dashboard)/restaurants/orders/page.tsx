@@ -438,14 +438,6 @@ export default function RestaurantOrdersPage() {
                       <span className="text-amber-200">{order.deliveryInstructions}</span>
                     </div>
                   )}
-
-                  {order.pickupPin && (
-                    <div className="mt-3 flex items-center gap-2 rounded-lg border border-[#FCD223]/20 bg-[#FCD223]/5 p-2 text-xs">
-                      <KeyRound className="h-4 w-4 text-[#FCD223]" />
-                      <span className="text-zinc-400">Driver Pickup PIN:</span>
-                      <strong className="font-mono font-bold text-white tracking-widest">{order.pickupPin}</strong>
-                    </div>
-                  )}
                 </div>
 
                 {/* Bottom Action buttons */}

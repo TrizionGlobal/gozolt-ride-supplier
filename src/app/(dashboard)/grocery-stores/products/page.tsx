@@ -880,7 +880,6 @@ function GroceryProductsContent() {
                   required
                   className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs font-semibold focus:border-[#FCD223] focus:outline-none"
                 >
-                  <option value="">Select Product Category</option>
                   {categories.filter((c) => c !== 'All Categories').map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -895,8 +894,8 @@ function GroceryProductsContent() {
                 </label>
                 <Input
                   value={formName}
-                  onChange={(e) => setFormName(capitalizeWords(e.target.value))}
-                  maxLength={70}
+                  onChange={(e) => setFormName(capitalizeWords(e.target.value).slice(0, 30))}
+                  maxLength={30}
                   placeholder="Enter Product Name"
                   className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223] text-xs placeholder:text-xs"
                   required
@@ -959,12 +958,17 @@ function GroceryProductsContent() {
                   <span className="absolute left-3 top-2.5 text-xs text-[#A1A1AA] font-bold">€</span>
                   <Input
                     type="number"
-                    step="0.05"
-                    min="0.10"
-                    max="500"
+                    step="any"
+                    min="0"
                     placeholder="Enter Price"
                     value={formUnitPrice}
-                    onChange={(e) => setFormUnitPrice(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === '-') e.preventDefault();
+                    }}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v === '' || Number(v) >= 0) setFormUnitPrice(v);
+                    }}
                     className="pl-8 bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                     required
                   />
@@ -1150,7 +1154,6 @@ function GroceryProductsContent() {
                   required
                   className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-xs font-semibold focus:border-[#FCD223] focus:outline-none"
                 >
-                  <option value="">Select Product Category</option>
                   {categories.filter((c) => c !== 'All Categories').map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -1165,8 +1168,8 @@ function GroceryProductsContent() {
                 </label>
                 <Input
                   value={formName}
-                  onChange={(e) => setFormName(capitalizeWords(e.target.value))}
-                  maxLength={70}
+                  onChange={(e) => setFormName(capitalizeWords(e.target.value).slice(0, 30))}
+                  maxLength={30}
                   placeholder="Enter Product Name"
                   className="bg-[#18181B] border-white/10 text-white rounded-xl focus:border-[#FCD223] text-xs placeholder:text-xs"
                   required
@@ -1229,12 +1232,17 @@ function GroceryProductsContent() {
                   <span className="absolute left-3 top-2.5 text-xs text-[#A1A1AA] font-bold">€</span>
                   <Input
                     type="number"
-                    step="0.05"
-                    min="0.10"
-                    max="500"
+                    step="any"
+                    min="0"
                     placeholder="e.g. 2.50"
                     value={formUnitPrice}
-                    onChange={(e) => setFormUnitPrice(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === '-') e.preventDefault();
+                    }}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v === '' || Number(v) >= 0) setFormUnitPrice(v);
+                    }}
                     className="pl-8 bg-[#18181B] border-white/10 text-white text-xs placeholder:text-xs rounded-xl focus:border-[#FCD223]"
                     required
                   />

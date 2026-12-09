@@ -673,9 +673,8 @@ export default function GroceryCategoriesPage() {
                   required
                   className="w-full h-10 px-3 rounded-xl bg-[#18181B] border border-white/10 text-white text-sm focus:border-[#FCD223] focus:outline-none"
                 >
-                  <option value="">Select Status</option>
-                  <option value="ACTIVE">Active (Live)</option>
-                  <option value="INACTIVE">Inactive (Hidden)</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Inctive</option>
                 </select>
               </div>
             </div>

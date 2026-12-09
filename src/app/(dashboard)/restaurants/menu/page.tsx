@@ -903,19 +903,18 @@ export default function RestaurantFoodItemsPage() {
                           {item.name}
                         </span>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          {item.isVegetarian && (
+                          {item.isVegetarian ? (
                             <span className="text-[9px] bg-emerald-500/10 text-emerald-400 px-1.5 py-0.2 rounded border border-emerald-500/20">
-                              Veg
+                              Vegetarian
                             </span>
-                          )}
-                          {item.isVegan && (
-                            <span className="text-[9px] bg-green-500/10 text-green-300 px-1.5 py-0.2 rounded border border-green-500/20">
-                              Vegan
+                          ) : (
+                            <span className="text-[9px] bg-rose-500/10 text-rose-400 px-1.5 py-0.2 rounded border border-rose-500/20">
+                              Non-Vegetarian
                             </span>
                           )}
                           {item.isHalal && (
                             <span className="text-[9px] bg-blue-500/10 text-blue-400 px-1.5 py-0.2 rounded border border-blue-500/20">
-                              Halal
+                              Halal Certified
                             </span>
                           )}
                           {item.isSpicy && (
@@ -1167,7 +1166,8 @@ export default function RestaurantFoodItemsPage() {
                   <Input
                     placeholder="Enter Food Item Name"
                     value={formName}
-                    onChange={(e) => setFormName(capitalizeWords(e.target.value))}
+                    maxLength={30}
+                    onChange={(e) => setFormName(capitalizeWords(e.target.value).slice(0, 30))}
                     className="mt-1 border-white/10 bg-[#18181B] text-xs text-white"
                   />
                 </div>
@@ -1398,11 +1398,11 @@ export default function RestaurantFoodItemsPage() {
                 <label className="flex items-center gap-2 cursor-pointer text-xs">
                   <input
                     type="checkbox"
-                    checked={formVegan}
-                    onChange={(e) => setFormVegan(e.target.checked)}
+                    checked={!formVegetarian}
+                    onChange={(e) => setFormVegetarian(!e.target.checked)}
                     className="accent-[#FCD223]"
                   />
-                  <span>Vegan</span>
+                  <span>Non-Vegetarian</span>
                 </label>
 
                 <label className="flex items-center gap-2 cursor-pointer text-xs">

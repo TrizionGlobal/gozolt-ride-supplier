@@ -303,9 +303,7 @@ export default function RestaurantDeliveryPage() {
       selectedOrderForHandover.collectionPin !== '—' &&
       enteredPin.trim() !== selectedOrderForHandover.collectionPin
     ) {
-      toast.error('Invalid Driver Handover PIN', {
-        description: `Please verify the 4-digit code shown on courier's GOZOLT Driver App. Expected: ${selectedOrderForHandover.collectionPin}`,
-      });
+      toast.error('Invalid Driver Handover PIN');
       return;
     }
 

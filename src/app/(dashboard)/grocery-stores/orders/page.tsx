@@ -448,42 +448,29 @@ export default function GroceryOrdersPage() {
                     </div>
                   </div>
 
-                  {/* Items list / Picking checklist */}
+                  {/* Items list */}
                   <div className="rounded-xl border border-white/5 bg-[#18181B] p-3 space-y-2 mt-1">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#A1A1AA] flex items-center justify-between">
-                      <span>Grocery Items Checklist</span>
-                      <span className="text-[#FCD223]">Tick to Bag</span>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#A1A1AA]">
+                      Grocery Items
                     </p>
                     <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                       {order.items.map((item) => {
-                        const isChecked = !!pickedItems[item.id];
                         const modifiersList = getModifiersList(item.modifiers);
                         return (
                           <div
                             key={item.id}
-                            onClick={() => toggleItemPicked(item.id)}
-                            className={cn(
-                              'p-2 rounded-lg cursor-pointer transition-colors text-xs',
-                              isChecked ? 'bg-emerald-500/10 text-emerald-300' : 'bg-white/[0.02] text-white hover:bg-white/[0.05]'
-                            )}
+                            className="p-2 rounded-lg bg-white/[0.02] text-white text-xs"
                           >
                             <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2 min-w-0">
-                                {isChecked ? (
-                                  <CheckSquare className="h-4 w-4 text-emerald-400 shrink-0" />
-                                ) : (
-                                  <Square className="h-4 w-4 text-[#71717A] shrink-0" />
-                                )}
-                                <span className={cn('truncate', isChecked && 'line-through text-white/60')}>
-                                  <strong className="text-white">{item.quantity}x</strong> {item.name}
-                                </span>
-                              </div>
+                              <span className="truncate">
+                                <strong className="text-white">{item.quantity}x</strong> {item.name}
+                              </span>
                               <span className="text-[11px] font-mono font-bold text-white shrink-0 ml-2">
                                 €{item.lineTotal.toFixed(2)}
                               </span>
                             </div>
                             {modifiersList.length > 0 && (
-                              <div className="mt-1 pl-6 space-y-0.5">
+                              <div className="mt-1 pl-3 space-y-0.5">
                                 {modifiersList.map((modName, mIdx) => (
                                   <p key={mIdx} className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
                                     <span className="text-amber-400/70 font-bold">•</span>
@@ -493,7 +480,7 @@ export default function GroceryOrdersPage() {
                               </div>
                             )}
                             {item.instructions && (
-                              <p className="mt-0.5 pl-6 text-[11px] text-zinc-400 italic">
+                              <p className="mt-0.5 pl-3 text-[11px] text-zinc-400 italic">
                                 "{item.instructions}"
                               </p>
                             )}
@@ -521,16 +508,6 @@ export default function GroceryOrdersPage() {
                       <div className="mb-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs">
                         <span className="font-bold text-amber-400 shrink-0">Customer Note:</span>
                         <span className="text-amber-200">{order.deliveryInstructions}</span>
-                      </div>
-                    )}
-
-                    {order.pickupPin && (
-                      <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/10">
-                        <KeyRound className="h-3.5 w-3.5 text-[#FCD223]" />
-                        <span className="text-[10px] uppercase font-bold text-[#A1A1AA]">Counter PIN:</span>
-                        <span className="font-mono font-black text-sm text-[#FCD223]">
-                          {order.pickupPin}
-                        </span>
                       </div>
                     )}
                   </div>

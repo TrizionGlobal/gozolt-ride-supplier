@@ -493,21 +493,6 @@ export default function RestaurantAddonsPage() {
               Click a food item to manage its specific add-on options
             </p>
           </div>
-
-          <div className="w-full sm:w-80">
-            <select
-              value={selectedFoodItemId}
-              onChange={(e) => setSelectedFoodItemId(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#18181B] py-2 px-3 text-xs text-white focus:border-[#FCD223] focus:outline-none cursor-pointer"
-            >
-              <option value="ALL">All Food Items ({availableFoodItems.length} dishes)</option>
-              {availableFoodItems.map((dish) => (
-                <option key={dish.id} value={dish.id}>
-                  {dish.name} — {dish.category}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
 
         {/* Quick Food Dish Filter Chips */}
@@ -525,6 +510,7 @@ export default function RestaurantAddonsPage() {
           </button>
           {orderedDishesForFilter.map((dish) => {
             const count = addons.filter((a) => a.foodItemId === dish.id).length;
+            if (count === 0) return null;
             return (
               <button
                 key={dish.id}

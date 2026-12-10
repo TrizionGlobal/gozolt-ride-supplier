@@ -17,6 +17,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { formatOrderDateTime as formatDateTime } from '@/lib/utils';
 
 const fmtEur = (n: number) =>
   `€${Number(n || 0).toLocaleString('en-MT', {
@@ -183,7 +184,7 @@ export default function FoodGrocerySupplierPayoutsPage() {
                 data.payoutHistory.map((item) => (
                   <tr key={item.id} className="hover:bg-[#1A1A1A]/60">
                     <td className="px-5 py-3.5 text-xs text-[#D1D5DB]">
-                      {new Date(item.createdAt).toLocaleString()}
+                      {formatDateTime(item.createdAt)}
                     </td>
                     <td className="px-5 py-3.5 font-semibold text-emerald-400">
                       {fmtEur(item.amount)}

@@ -7,6 +7,7 @@ import type {
   MaintenanceLog,
   FuelLog,
   CreateVehiclePayload,
+  UpdateVehiclePayload,
 } from '@/types';
 import type { SupplierDocument } from '@/types';
 import type { FleetDriverDetail } from '@/types';
@@ -57,6 +58,12 @@ export const fleetService = {
     return res.data;
   },
 
+  async updateVehicle(id: string, payload: UpdateVehiclePayload): Promise<FleetVehicleDetail> {
+    const res = await apiClient.patch(`/fleet/vehicles/${id}`, payload);
+    clearVehiclesCache();
+    return res.data;
+  },
+
   async createVehicle(payload: CreateVehiclePayload): Promise<FleetVehicleDetail> {
     const res = await apiClient.post('/fleet/vehicles', payload);
     clearVehiclesCache();
@@ -64,40 +71,47 @@ export const fleetService = {
   },
 
   async createVehicleWithDocuments(payload: CreateVehiclePayload, docPayloads: any[]): Promise<FleetVehicleDetail> {
-    // 1. Create the vehicle directly via proxy (JSON payload)
-    const vehicleRes = await apiClient.post('/suppliers/vehicles', payload);
-    const vehicle = vehicleRes.data;
+    const formData = new FormData();
+    formData.append('vehicle', JSON.stringify(payload));
 
-    // 2. Upload documents individually via proxy
+    const docMeta: Array<{
+      fieldname: string;
+      type: string;
+      label?: string;
+      expiresAt?: string;
+    }> = [];
+
     if (docPayloads && docPayloads.length > 0) {
-      const uploadPromises = docPayloads.map(async (p) => {
-        if (!p.file) return null;
-        const formData = new FormData();
-        formData.append('type', p.type);
-        formData.append('entityType', 'SUPPLIER');
-        
+      docPayloads.forEach((p, index) => {
+        if (!p.file) return;
+        const fieldname = `file_${index}`;
         const safeLabel = (p.label || p.type).replace(/[^a-zA-Z0-9 -]/g, '').trim();
-        const renamedFile = new File([p.file], `${safeLabel} - ${p.file.name}`, { type: p.file.type });
-        formData.append('file', renamedFile);
-        
-        formData.append('vehicleId', vehicle.id);
-        if (p.expiresAt) {
-          formData.append('expiresAt', p.expiresAt);
-        }
-
-        return apiClient.post('/documents/upload', formData, {
-          transformRequest: [(data, headers) => {
-            delete headers['Content-Type'];
-            return data;
-          }],
+        const renamedFile = new File([p.file], `${safeLabel} - ${p.file.name}`, {
+          type: p.file.type,
+        });
+        formData.append(fieldname, renamedFile);
+        docMeta.push({
+          fieldname,
+          type: p.type,
+          label: p.label,
+          expiresAt: p.expiresAt,
         });
       });
-      
-      await Promise.all(uploadPromises);
     }
 
+    formData.append('docMeta', JSON.stringify(docMeta));
+
+    const vehicleRes = await apiClient.post('/suppliers/vehicles/with-documents', formData, {
+      transformRequest: [
+        (data, headers) => {
+          delete headers['Content-Type'];
+          return data;
+        },
+      ],
+    });
+
     clearVehiclesCache();
-    return vehicle;
+    return vehicleRes.data;
   },
 
   // Driver for vehicle

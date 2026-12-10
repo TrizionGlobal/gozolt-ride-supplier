@@ -60,11 +60,11 @@ export function formatDocumentType(type: string): string {
     VAT_REGISTRATION: 'VAT Registration',
     ID_CARD: 'ID Card',
     PROFILE_PHOTO: 'Profile Photo',
-    VEHICLE_PHOTO_FRONT: 'Photo (Front)',
-    VEHICLE_PHOTO_BACK: 'Photo (Back)',
-    VEHICLE_PHOTO_SIDE: 'Photo (Side)',
-    VEHICLE_PHOTO_INTERIOR: 'Photo (Interior)',
-    VEHICLE_PHOTO_INTERIOR_2: 'Interior Photo (additional)',
+    VEHICLE_PHOTO_FRONT: 'Front photograph',
+    VEHICLE_PHOTO_BACK: 'Rear photograph',
+    VEHICLE_PHOTO_SIDE: 'Left-side photograph',
+    VEHICLE_PHOTO_RIGHT_SIDE: 'Right-side photograph',
+    VEHICLE_PHOTO_INTERIOR: 'Interior photograph',
   };
   return map[type] || type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 }
@@ -74,6 +74,13 @@ export function parseCleanDate(value: string | Date | null | undefined): Date | 
   const clean = typeof value === 'string' ? value.replace(/(\+00:?00|Z)$/i, '') : value;
   const d = new Date(clean);
   return isNaN(d.getTime()) ? null : d;
+}
+
+export function formatOrderDateTime(value: string | Date | null | undefined): string {
+  if (!value) return 'N/A';
+  const d = value instanceof Date ? value : new Date(value);
+  if (isNaN(d.getTime())) return 'N/A';
+  return `${formatDate(d)}, ${formatTime(d)}`;
 }
 
 export function formatDate(value: string | Date | null | undefined): string {

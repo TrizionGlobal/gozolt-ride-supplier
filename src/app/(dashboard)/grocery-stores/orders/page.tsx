@@ -45,7 +45,7 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, formatOrderDateTime as formatDateTime } from '@/lib/utils';
 import { io, Socket } from 'socket.io-client';
 import { SupplierCancelOrderDialog } from '@/components/food-grocery/supplier-cancel-order-dialog';
 
@@ -404,15 +404,20 @@ export default function GroceryOrdersPage() {
                 {/* Header */}
                 <div>
                   <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-1 text-sm font-mono font-black text-white">
-                        {order.formattedBookingId}
-                      </span>
-                      {isNew && (
-                        <span className="rounded-md bg-[#FCD223] px-2 py-0.5 text-[10px] font-black text-black animate-pulse">
-                          ACTION REQUIRED
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-1 text-sm font-mono font-black text-white">
+                          {order.formattedBookingId}
                         </span>
-                      )}
+                        {isNew && (
+                          <span className="rounded-md bg-[#FCD223] px-2 py-0.5 text-[10px] font-black text-black animate-pulse">
+                            ACTION REQUIRED
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-[#A1A1AA]">
+                        {formatDateTime(order.createdAt)}
+                      </span>
                     </div>
                     <Badge
                       className={cn(

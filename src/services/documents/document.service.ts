@@ -72,8 +72,8 @@ export const documentService = {
         'VEHICLE_PHOTO_FRONT',
         'VEHICLE_PHOTO_BACK',
         'VEHICLE_PHOTO_SIDE',
-        'VEHICLE_PHOTO_INTERIOR',
-        'VEHICLE_PHOTO_INTERIOR_2'
+        'VEHICLE_PHOTO_RIGHT_SIDE',
+        'VEHICLE_PHOTO_INTERIOR'
       ];
 
       const company: DocumentCenterItem[] = [];

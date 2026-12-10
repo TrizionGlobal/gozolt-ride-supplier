@@ -163,7 +163,7 @@ export function BikeRentalForm({ initialData }: Props) {
   const [mileage, setMileage] = useState<number | ''>(initialData?.mileage || '');
   const [pricePerDay, setPricePerDay] = useState<number | ''>(initialData?.pricePerDay || '');
   const [imageUrls, setImageUrls] = useState<string[]>(initialData?.images || []);
-  const [localImages, setLocalImages] = useState<{file: File, preview: string}[]>([]);
+  const [localImages, setLocalImages] = useState<{ file: File, preview: string }[]>([]);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -561,7 +561,7 @@ export function BikeRentalForm({ initialData }: Props) {
           <div className="md:col-span-2">
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs text-[#D4D4D8]">Base Price Per Day (€)<span className="text-red-500">*</span></label>
-              <span className="text-[10px] text-[#71717A]">Standard daily rental rate (Max €5,000.00)</span>
+              {/* <span className="text-[10px] text-[#71717A]">Standard daily rental rate (Max €5,000.00)</span> */}
             </div>
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#FACC15] font-semibold">€</span>
@@ -573,7 +573,7 @@ export function BikeRentalForm({ initialData }: Props) {
                 value={pricePerDay}
                 onChange={e => handlePricePerDayChange(e.target.value)}
                 className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] pl-8 pr-3 py-2 text-xs text-white placeholder-[#52525B] focus:border-[#FACC15] focus:outline-none transition-colors"
-                placeholder="45.00"
+                placeholder="0.00"
               />
             </div>
           </div>
@@ -714,11 +714,10 @@ export function BikeRentalForm({ initialData }: Props) {
                         step="0.01"
                         value={packageInputs[idx]?.originalPrice ?? ''}
                         onChange={e => handlePackageInputChange(idx, 'originalPrice', e.target.value)}
-                        className={`w-full rounded-lg border ${
-                          getPackagePriceError(packageInputs[idx]?.originalPrice ?? '')
-                            ? 'border-red-500/80 focus:border-red-500 ring-1 ring-red-500/20'
-                            : 'border-[#3F3F46] focus:border-[#FACC15]'
-                        } bg-[#111111] px-3 py-2 text-xs text-white placeholder-[#52525B] focus:outline-none transition-colors`}
+                        className={`w-full rounded-lg border ${getPackagePriceError(packageInputs[idx]?.originalPrice ?? '')
+                          ? 'border-red-500/80 focus:border-red-500 ring-1 ring-red-500/20'
+                          : 'border-[#3F3F46] focus:border-[#FACC15]'
+                          } bg-[#111111] px-3 py-2 text-xs text-white placeholder-[#52525B] focus:outline-none transition-colors`}
                         placeholder="e.g. 24.00"
                       />
                       {getPackagePriceError(packageInputs[idx]?.originalPrice ?? '') && (
@@ -739,11 +738,10 @@ export function BikeRentalForm({ initialData }: Props) {
                         max="100"
                         value={packageInputs[idx]?.discountPercentage ?? ''}
                         onChange={e => handlePackageInputChange(idx, 'discountPercentage', e.target.value)}
-                        className={`w-full rounded-lg border ${
-                          getPackageDiscountError(packageInputs[idx]?.discountPercentage ?? '')
-                            ? 'border-red-500/80 focus:border-red-500 ring-1 ring-red-500/20'
-                            : 'border-[#3F3F46] focus:border-[#FACC15]'
-                        } bg-[#111111] px-3 py-2 text-xs text-white placeholder-[#52525B] focus:outline-none transition-colors`}
+                        className={`w-full rounded-lg border ${getPackageDiscountError(packageInputs[idx]?.discountPercentage ?? '')
+                          ? 'border-red-500/80 focus:border-red-500 ring-1 ring-red-500/20'
+                          : 'border-[#3F3F46] focus:border-[#FACC15]'
+                          } bg-[#111111] px-3 py-2 text-xs text-white placeholder-[#52525B] focus:outline-none transition-colors`}
                         placeholder="e.g. 25"
                       />
                       {getPackageDiscountError(packageInputs[idx]?.discountPercentage ?? '') && (

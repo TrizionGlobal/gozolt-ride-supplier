@@ -47,6 +47,16 @@ const step1Schema = z
       .string()
       .min(1, 'Owner name is required')
       .max(20, 'Owner / Authorized Person Name cannot exceed 20 characters'),
+    representativeRole: z.string().optional().or(z.literal('')),
+    dateOfBirth: z.string().min(1, 'Date of Birth is required'),
+    nationality: z
+      .string()
+      .min(1, 'Nationality is required')
+      .max(50, 'Nationality cannot exceed 50 characters'),
+    countryOfResidence: z
+      .string()
+      .min(1, 'Country of Residence is required')
+      .max(50, 'Country of Residence cannot exceed 50 characters'),
     email: z.string().email('Enter a valid email').min(1, 'Email is required'),
     contactPhone: z
       .string()
@@ -119,6 +129,13 @@ interface Step1Props {
   selectedService?: string | null;
 }
 
+const REPRESENTATIVE_ROLE_OPTIONS = [
+  'Owner',
+  'Director',
+  'Authorised Representative',
+  'Beneficial Owner',
+] as const;
+
 const GROCERY_STORE_TYPE_OPTIONS = [
   'Supermarket',
   'Convenience Store',
@@ -144,8 +161,8 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
     initialStoreType
       ? isPresetStoreType
         ? GROCERY_STORE_TYPE_OPTIONS.find(
-            (opt) => opt.toLowerCase() === initialStoreType.toLowerCase()
-          ) || ''
+          (opt) => opt.toLowerCase() === initialStoreType.toLowerCase()
+        ) || ''
         : 'Other'
       : ''
   );
@@ -164,6 +181,7 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
     control,
     watch,
     setValue,
+    setError,
     formState: { errors, isSubmitted },
   } = useForm<Step1FormData>({
     resolver: zodResolver(step1Schema) as any,
@@ -213,6 +231,11 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
       data.storeType = capitalizeWords(
         rawStoreType.replace(/\s+/g, ' ').toLowerCase()
       ).slice(0, 30);
+    }
+    if (!data.representativeRole || !data.representativeRole.trim()) {
+      setError('representativeRole', { message: 'Representative Role is required' });
+      toast.error('Please select a Representative Role.');
+      return;
     }
     onNext(data);
   };
@@ -279,7 +302,7 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
               </div>
             )}
           </Upload>
-          
+
           {previewImage && (
             <Image
               wrapperStyle={{ display: 'none' }}
@@ -294,6 +317,28 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
           )}
           <p className="mt-2 text-xs text-[#A1A1AA]">Company Logo (Optional)</p>
           <span className="text-[10px] text-[#71717A] mt-0.5">PNG, JPEG, JPG — max 15MB</span>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs text-white">
+            Representative Role<span className="text-[#FACC15]">*</span>
+          </label>
+          <select
+            {...register('representativeRole')}
+            className={`w-full border border-input px-3 focus:border-[#FACC15] focus:outline-none ${inputClassName} dark:bg-input/30`}
+          >
+            <option value="">Select Representative Role</option>
+            {REPRESENTATIVE_ROLE_OPTIONS.map((role) => (
+              <option key={role} value={role}>
+                {role}
+              </option>
+            ))}
+          </select>
+          {errors.representativeRole && (
+            <p className="mt-1 text-xs text-red-500">
+              {errors.representativeRole.message}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-4">
@@ -366,21 +411,78 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
           </div>
         </div>
 
-        <div>
-          <label className="mb-1.5 block text-xs text-white">
-            Owner / Authorized Person Name<span className="text-[#FACC15]">*</span>
-          </label>
-          <Input
-            placeholder="Enter Full Name"
-            maxLength={20}
-            className={inputClassName}
-            {...register('ownerName', {
-              onChange: (e) => {
-                e.target.value = capitalizeWords(e.target.value);
-              },
-            })}
-          />
-          {errors.ownerName && <p className="mt-1 text-xs text-red-500">{errors.ownerName.message}</p>}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="mb-1.5 block text-xs text-white">
+              Owner / Authorized Person Name<span className="text-[#FACC15]">*</span>
+            </label>
+            <Input
+              placeholder="Enter Full Name"
+              maxLength={20}
+              className={inputClassName}
+              {...register('ownerName', {
+                onChange: (e) => {
+                  e.target.value = capitalizeWords(e.target.value);
+                },
+              })}
+            />
+            {errors.ownerName && <p className="mt-1 text-xs text-red-500">{errors.ownerName.message}</p>}
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs text-white">
+              Date of Birth<span className="text-[#FACC15]">*</span>
+            </label>
+            <Input
+              type="date"
+              max={new Date().toISOString().split('T')[0]}
+              className={`${inputClassName} [color-scheme:dark]`}
+              {...register('dateOfBirth')}
+            />
+            {errors.dateOfBirth && (
+              <p className="mt-1 text-xs text-red-500">{errors.dateOfBirth.message}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="mb-1.5 block text-xs text-white">
+              Nationality<span className="text-[#FACC15]">*</span>
+            </label>
+            <Input
+              placeholder="Enter Nationality"
+              maxLength={50}
+              className={inputClassName}
+              {...register('nationality', {
+                onChange: (e) => {
+                  e.target.value = capitalizeWords(e.target.value);
+                },
+              })}
+            />
+            {errors.nationality && (
+              <p className="mt-1 text-xs text-red-500">{errors.nationality.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs text-white">
+              Country of Residence<span className="text-[#FACC15]">*</span>
+            </label>
+            <Input
+              placeholder="Enter Country of Residence"
+              maxLength={50}
+              className={inputClassName}
+              {...register('countryOfResidence', {
+                onChange: (e) => {
+                  e.target.value = capitalizeWords(e.target.value);
+                },
+              })}
+            />
+            {errors.countryOfResidence && (
+              <p className="mt-1 text-xs text-red-500">{errors.countryOfResidence.message}</p>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
@@ -404,6 +506,13 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
                   onChange={field.onChange}
                   placeholder="Enter Mobile Number"
                   className={isSubmitted && errors.contactPhone ? '!border-red-500' : ''}
+                  style={
+                    {
+                      '--react-international-phone-background-color':
+                        'color-mix(in oklab, var(--input) 30%, transparent)',
+                      '--react-international-phone-border-color': 'var(--input)',
+                    } as React.CSSProperties
+                  }
                 />
               )}
             />
@@ -483,13 +592,13 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
         {selectedService === 'CAB' && (
           <div>
             <label className="mb-1.5 block text-xs text-white">
-              Company Percentage (%)
+              Supplier Commission (%)
             </label>
-            <Input 
-              type="number" 
-              placeholder="Enter Company Commission %" 
-              className={inputClassName} 
-              {...register('defaultDriverCommission', { valueAsNumber: true })} 
+            <Input
+              type="number"
+              placeholder="Enter Supplier Commission %"
+              className={inputClassName}
+              {...register('defaultDriverCommission', { valueAsNumber: true })}
               min={0}
               max={100}
             />
@@ -557,8 +666,8 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
               {selectedService === 'RESTAURANT'
                 ? 'Restaurant Map Location (Pinpoint for Distance & Delivery Calculation)'
                 : selectedService === 'GROCERY_STORE'
-                ? 'Store Map Location (Pinpoint for Distance & Delivery Calculation)'
-                : 'Company Map Location (Pinpoint for Distance Calculation)'}
+                  ? 'Store Map Location (Pinpoint for Distance & Delivery Calculation)'
+                  : 'Company Map Location (Pinpoint for Distance Calculation)'}
             </label>
             <div className="border border-[#27272A] rounded-lg overflow-hidden">
               <LocationPicker
@@ -593,7 +702,7 @@ export function Step1CompanyInfo({ defaultValues, onNext, selectedService }: Ste
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            
+
             {/* Password strength checklist */}
             <div className="mt-2 space-y-1">
               {passwordCriteria.map((criterion, idx) => (

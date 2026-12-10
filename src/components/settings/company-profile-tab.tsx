@@ -18,9 +18,21 @@ const LocationPicker = dynamic(() => import('@/components/settings/location-pick
   loading: () => <div className="h-[300px] w-full rounded-lg bg-[#27272A] animate-pulse flex items-center justify-center text-[#A1A1AA]">Loading Map...</div>
 });
 
+const REPRESENTATIVE_ROLE_OPTIONS = [
+  'Owner',
+  'Director',
+  'Authorised Representative',
+  'Beneficial Owner',
+] as const;
+
 export function CompanyProfileTab() {
   const [form, setForm] = useState<CompanyProfile>({
     companyName: '',
+    ownerName: '',
+    representativeRole: '',
+    dateOfBirth: '',
+    nationality: '',
+    countryOfResidence: '',
     registrationNumber: '',
     vatNumber: '',
     email: '',
@@ -54,6 +66,11 @@ export function CompanyProfileTab() {
           const s = data as any;
           setForm({
             companyName: s.companyName || user?.companyName || '',
+            ownerName: s.ownerName || (user as any)?.ownerName || '',
+            representativeRole: s.representativeRole || (user as any)?.representativeRole || '',
+            dateOfBirth: s.dateOfBirth || (user as any)?.dateOfBirth || '',
+            nationality: s.nationality || (user as any)?.nationality || '',
+            countryOfResidence: s.countryOfResidence || (user as any)?.countryOfResidence || '',
             registrationNumber: s.registrationNo || user?.registrationNo || '',
             vatNumber: s.vatNumber || user?.vatNumber || '',
             email: s.email || user?.email || '',
@@ -77,6 +94,11 @@ export function CompanyProfileTab() {
       if (isMounted && user) {
         setForm({
           companyName: user.companyName || '',
+          ownerName: (user as any).ownerName || '',
+          representativeRole: (user as any).representativeRole || '',
+          dateOfBirth: (user as any).dateOfBirth || '',
+          nationality: (user as any).nationality || '',
+          countryOfResidence: (user as any).countryOfResidence || '',
           registrationNumber: user.registrationNo || '',
           vatNumber: user.vatNumber || '',
           email: user.email || '',
@@ -104,6 +126,10 @@ export function CompanyProfileTab() {
   const handleChange = (field: keyof CompanyProfile, value: any) => {
     if (field === 'companyName' && typeof value === 'string') {
       value = capitalizeWords(value).slice(0, 30);
+    } else if (field === 'ownerName' && typeof value === 'string') {
+      value = capitalizeWords(value).slice(0, 20);
+    } else if ((field === 'nationality' || field === 'countryOfResidence') && typeof value === 'string') {
+      value = capitalizeWords(value).slice(0, 50);
     } else if (field === 'address' && typeof value === 'string') {
       value = capitalizeWords(value).slice(0, 30);
     } else if (field === 'city' && typeof value === 'string') {
@@ -143,6 +169,13 @@ export function CompanyProfileTab() {
     try {
       const payload = {
         companyName: form.companyName,
+        ownerName: form.ownerName,
+        ...(form.representativeRole
+          ? { representativeRole: form.representativeRole }
+          : {}),
+        dateOfBirth: form.dateOfBirth,
+        nationality: form.nationality,
+        countryOfResidence: form.countryOfResidence,
         email: form.email?.trim(),
         contactPhone: form.phone,
         vatNumber: form.vatNumber,
@@ -215,9 +248,14 @@ export function CompanyProfileTab() {
   }
 
   const fields: { label: string; key: keyof CompanyProfile; type?: string }[] = [
+    { label: 'Representative Role', key: 'representativeRole' },
     { label: 'Company Name', key: 'companyName' },
     { label: 'Registration Number', key: 'registrationNumber' },
     { label: 'VAT Number', key: 'vatNumber' },
+    { label: 'Owner / Authorized Person Name', key: 'ownerName' },
+    { label: 'Date of Birth', key: 'dateOfBirth', type: 'date' },
+    { label: 'Nationality', key: 'nationality' },
+    { label: 'Country of Residence', key: 'countryOfResidence' },
     { label: 'Email', key: 'email', type: 'email' },
     { label: 'Phone', key: 'phone', type: 'tel' },
     { label: 'Address', key: 'address' },
@@ -300,6 +338,28 @@ export function CompanyProfileTab() {
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {fields.map(({ label, key, type }) => {
+          if (key === 'representativeRole') {
+            return (
+              <div key={key}>
+                <label className="mb-1.5 block text-sm font-medium text-[#A1A1AA]">
+                  {label}
+                </label>
+                <select
+                  value={(form.representativeRole as string) || ''}
+                  onChange={(e) => handleChange('representativeRole', e.target.value)}
+                  className="w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#FACC15] transition-colors"
+                >
+                  <option value="">Select Representative Role</option>
+                  {REPRESENTATIVE_ROLE_OPTIONS.map((role) => (
+                    <option key={role} value={role}>
+                      {role}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            );
+          }
+
           if (key === 'phone') {
             return (
               <div key={key}>
@@ -325,17 +385,21 @@ export function CompanyProfileTab() {
                 value={form[key] as string | number}
                 placeholder={`Enter ${label}`}
                 onChange={(e) => handleChange(key, e.target.value)}
-                className={`w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white placeholder-[#52525B] placeholder:normal-case outline-none focus:border-[#FACC15] transition-colors ${['registrationNumber', 'vatNumber', 'postalCode'].includes(key) ? 'uppercase' : ''}`}
+                className={`w-full rounded-lg border border-[#27272A] bg-[#0A0A0A] px-3.5 py-2.5 text-sm text-white placeholder-[#52525B] placeholder:normal-case outline-none focus:border-[#FACC15] transition-colors ${['registrationNumber', 'vatNumber', 'postalCode'].includes(key) ? 'uppercase' : ''} ${type === 'date' ? '[color-scheme:dark]' : ''}`}
                 min={type === 'number' ? 0 : undefined}
-                max={type === 'number' ? 100 : undefined}
+                max={type === 'number' ? 100 : type === 'date' ? new Date().toISOString().split('T')[0] : undefined}
                 maxLength={
                   key === 'companyName' || key === 'address'
                     ? 30
-                    : key === 'registrationNumber' || key === 'vatNumber' || key === 'country'
-                      ? 15
-                      : key === 'postalCode'
-                        ? 8
-                        : undefined
+                    : key === 'ownerName'
+                      ? 20
+                      : key === 'nationality' || key === 'countryOfResidence'
+                        ? 50
+                        : key === 'registrationNumber' || key === 'vatNumber' || key === 'country'
+                          ? 15
+                          : key === 'postalCode'
+                            ? 8
+                            : undefined
                 }
               />
             </div>

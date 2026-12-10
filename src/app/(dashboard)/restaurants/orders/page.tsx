@@ -45,7 +45,7 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cn, formatDateTime } from '@/lib/utils';
+import { cn, formatOrderDateTime as formatDateTime } from '@/lib/utils';
 import { io, Socket } from 'socket.io-client';
 import { SupplierCancelOrderDialog } from '@/components/food-grocery/supplier-cancel-order-dialog';
 

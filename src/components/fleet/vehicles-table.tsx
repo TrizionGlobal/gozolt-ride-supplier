@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Eye, Pencil } from 'lucide-react';
 import type { FleetVehicle } from '@/types';
 import { VehicleStatus } from '@/types';
 import { ServerSideTable, type ColumnDef } from '@/components/ui/server-side-table';
@@ -100,13 +101,26 @@ export function VehiclesTable({
       key: 'action',
       title: 'Action',
       render: (row) => (
-        <Link
-          href={`/fleet/${row.id}`}
-          className="text-sm text-[#FACC15] hover:underline"
-          onClick={(e) => e.stopPropagation()}
-        >
-          View
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/fleet/${row.id}`}
+            title="View"
+            aria-label="View vehicle"
+            className="rounded-md p-1.5 text-[#FACC15] transition-colors hover:bg-[#27272A]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Eye className="h-4 w-4" />
+          </Link>
+          <Link
+            href={`/fleet/${row.id}?edit=true`}
+            title="Edit"
+            aria-label="Edit vehicle"
+            className="rounded-md p-1.5 text-[#A1A1AA] transition-colors hover:bg-[#27272A] hover:text-[#FACC15]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Pencil className="h-3 w-3" />
+          </Link>
+        </div>
       ),
     },
   ];

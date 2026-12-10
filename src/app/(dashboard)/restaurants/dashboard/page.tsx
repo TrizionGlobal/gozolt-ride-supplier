@@ -40,7 +40,7 @@ import {
 } from '@/services/food-grocery-supplier/food-grocery-supplier.service';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cn, formatDateTime } from '@/lib/utils';
+import { cn, formatOrderDateTime as formatDateTime } from '@/lib/utils';
 
 export default function RestaurantDashboardPage() {
   const [dashboard, setDashboard] = useState<any>(null);

@@ -6,6 +6,8 @@ import { ArrowLeft, Camera, Upload, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { fleetService } from '@/services/fleet/fleet.service';
 import { documentService } from '@/services/documents/document.service';
+import { DateInput } from '@/components/ui/date-input';
+import { capitalizeWords } from '@/lib/utils';
 
 const vehicleTypes = ['GO', 'STANDARD', 'COMFORT', 'GREEN', 'PRIME', 'PREMIUM_XL', 'VAN', 'CHAUFFEUR'];
 const fuelTypes = ['PETROL', 'DIESEL', 'ELECTRIC', 'HYBRID', 'LPG'];
@@ -41,14 +43,30 @@ export default function AddVehiclePage() {
     vrtExpiry: '',
     taxRate: '',
     currentMileage: '',
+    complianceDocType: '' as '' | 'OPERATOR_LICENSE' | 'PUBLIC_LIABILITY_INSURANCE',
+    operatorLicenceCategory: '',
+    operatorLicenceNumber: '',
+    operatorLicenceIssueDate: '',
+    operatorLicenceExpiryDate: '',
+    publicLiabilityPolicyNumber: '',
+    publicLiabilityProvider: '',
+    publicLiabilityIssueDate: '',
+    publicLiabilityExpiryDate: '',
+    publicLiabilityCoverageType: '',
   });
+  const [complianceFile, setComplianceFile] = useState<{ file: File | null; fileName: string | null }>({
+    file: null,
+    fileName: null,
+  });
+  const complianceFileRef = useRef<HTMLInputElement | null>(null);
 
   // Photo uploads
   const [photos, setPhotos] = useState<PhotoSlot[]>([
-    { label: 'Front', file: null, preview: null },
-    { label: 'Back', file: null, preview: null },
-    { label: 'Interior (Driver)', file: null, preview: null },
-    { label: 'Interior (Passengers)', file: null, preview: null },
+    { label: 'Front photograph', file: null, preview: null },
+    { label: 'Rear photograph', file: null, preview: null },
+    { label: 'Left-side photograph', file: null, preview: null },
+    { label: 'Right-side photograph', file: null, preview: null },
+    { label: 'Interior photograph', file: null, preview: null },
   ]);
 
   // Document uploads
@@ -101,9 +119,14 @@ export default function AddVehiclePage() {
     if (
       !form.plateNumber || !form.make || !form.model || !form.year || 
       !form.color || !form.type || !form.fuelType || !form.seats ||
-      !form.insurancePolicy || !form.insuranceExpiry || !form.vrtExpiry || !form.taxRate
+      !form.vrtExpiry || !form.taxRate
     ) {
       toast.error('Please fill in all required fields');
+      return;
+    }
+
+    if (!/^\d{4}$/.test(form.year)) {
+      toast.error('Year must be 4 digits');
       return;
     }
 
@@ -115,8 +138,37 @@ export default function AddVehiclePage() {
 
     const hasAllPhotos = photos.every((photo) => photo.file !== null);
     if (!hasAllPhotos) {
-      toast.error('Please upload all 4 required vehicle photos');
+      toast.error('Please upload all 5 required vehicle photos');
       return;
+    }
+
+    if (!form.complianceDocType) {
+      toast.error('Please select Transport Malta Operator Licence or Public Liability Insurance');
+      return;
+    }
+
+    if (form.complianceDocType === 'OPERATOR_LICENSE') {
+      if (
+        !form.operatorLicenceCategory ||
+        !form.operatorLicenceNumber.trim() ||
+        !form.operatorLicenceIssueDate ||
+        !form.operatorLicenceExpiryDate ||
+        !complianceFile.file
+      ) {
+        toast.error('Please fill in all required Operator Licence fields and upload Electronic Licence Copy');
+        return;
+      }
+    } else if (form.complianceDocType === 'PUBLIC_LIABILITY_INSURANCE') {
+      if (
+        !form.insurancePolicy.trim() ||
+        !form.insuranceExpiry ||
+        !form.publicLiabilityProvider.trim() ||
+        !form.publicLiabilityIssueDate ||
+        !form.publicLiabilityCoverageType.trim()
+      ) {
+        toast.error('Please fill in all required Public Liability Insurance fields');
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -131,6 +183,21 @@ export default function AddVehiclePage() {
         fuelType: form.fuelType,
         seats: parseInt(form.seats),
         insurancePolicyNumber: form.insurancePolicy || undefined,
+        complianceDocType: form.complianceDocType,
+        ...(form.complianceDocType === 'OPERATOR_LICENSE'
+          ? {
+              operatorLicenceCategory: form.operatorLicenceCategory,
+              operatorLicenceNumber: form.operatorLicenceNumber.trim(),
+              operatorLicenceIssueDate: form.operatorLicenceIssueDate,
+              operatorLicenceExpiryDate: form.operatorLicenceExpiryDate,
+            }
+          : {
+              publicLiabilityPolicyNumber: form.insurancePolicy.trim(),
+              publicLiabilityProvider: form.publicLiabilityProvider.trim(),
+              publicLiabilityIssueDate: form.publicLiabilityIssueDate,
+              publicLiabilityExpiryDate: form.insuranceExpiry,
+              publicLiabilityCoverageType: form.publicLiabilityCoverageType.trim(),
+            }),
       };
 
       // Prepare documents
@@ -161,8 +228,9 @@ export default function AddVehiclePage() {
         let photoType: any = 'VEHICLE_PHOTO_SIDE';
         if (idx === 0) photoType = 'VEHICLE_PHOTO_FRONT';
         else if (idx === 1) photoType = 'VEHICLE_PHOTO_BACK';
-        else if (idx === 2) photoType = 'VEHICLE_PHOTO_INTERIOR';
-        else if (idx === 3) photoType = 'VEHICLE_PHOTO_INTERIOR';
+        else if (idx === 2) photoType = 'VEHICLE_PHOTO_SIDE';
+        else if (idx === 3) photoType = 'VEHICLE_PHOTO_RIGHT_SIDE';
+        else if (idx === 4) photoType = 'VEHICLE_PHOTO_INTERIOR';
 
         return {
           type: photoType,
@@ -171,12 +239,33 @@ export default function AddVehiclePage() {
       });
 
       // Send EVERYTHING in a single API call to our new Next.js route
-      await fleetService.createVehicleWithDocuments(vehiclePayload, [...docPayloads, ...photoPayloads]);
+      const complianceDocPayload = complianceFile.file
+        ? [
+            {
+              type: form.complianceDocType,
+              label:
+                form.complianceDocType === 'OPERATOR_LICENSE'
+                  ? 'Electronic Licence Copy'
+                  : 'Public Liability Insurance Document',
+              file: complianceFile.file,
+              expiresAt:
+                form.complianceDocType === 'OPERATOR_LICENSE'
+                  ? new Date(form.operatorLicenceExpiryDate).toISOString()
+                  : new Date(form.publicLiabilityExpiryDate).toISOString(),
+            },
+          ]
+        : [];
+      await fleetService.createVehicleWithDocuments(vehiclePayload, [
+        ...docPayloads,
+        ...complianceDocPayload,
+        ...photoPayloads,
+      ]);
 
       toast.success('Vehicle submitted for approval');
       router.push('/fleet');
     } catch (err: any) {
-      const errMsg = err.response?.data?.error || err.message || 'Failed to create vehicle';
+      const rawMsg = err?.response?.data?.message || err?.response?.data?.error || err?.message;
+      const errMsg = Array.isArray(rawMsg) ? rawMsg.join(', ') : rawMsg || 'Failed to create vehicle';
       toast.error(errMsg);
     } finally {
       setIsSubmitting(false);
@@ -234,10 +323,12 @@ export default function AddVehiclePage() {
           <div>
             <label className="mb-1.5 block text-xs text-[#D4D4D8]">Year<span className="text-red-500">*</span></label>
             <input
-              type="number"
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
               placeholder="Enter Year"
               value={form.year}
-              onChange={(e) => updateForm('year', e.target.value)}
+              onChange={(e) => updateForm('year', e.target.value.replace(/\D/g, '').slice(0, 4))}
               className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder-[#52525B] focus:border-[#FACC15] focus:outline-none"
             />
           </div>
@@ -245,9 +336,10 @@ export default function AddVehiclePage() {
             <label className="mb-1.5 block text-xs text-[#D4D4D8]">Color<span className="text-red-500">*</span></label>
             <input
               type="text"
+              maxLength={25}
               placeholder="Enter Color"
               value={form.color}
-              onChange={(e) => updateForm('color', e.target.value)}
+              onChange={(e) => updateForm('color', capitalizeWords(e.target.value).slice(0, 25))}
               className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder-[#52525B] focus:border-[#FACC15] focus:outline-none"
             />
           </div>
@@ -296,35 +388,14 @@ export default function AddVehiclePage() {
         </div>
 
         {/* Section 2: Registration & Insurance */}
-        <div className="border-t border-[#27272A] pt-6 mb-6">
-          <h2 className="mb-4 text-base font-semibold text-white">Registration & Insurance</h2>
+        <div className="border-t border-[#27272A] pt-6 mb-6 space-y-4">
+          <h2 className="text-base font-semibold text-white">Registration & Insurance</h2>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-xs text-[#D4D4D8]">Insurance Policy #<span className="text-red-500">*</span></label>
-              <input
-                type="text"
-                placeholder="Enter Policy #"
-                value={form.insurancePolicy}
-                onChange={(e) => updateForm('insurancePolicy', e.target.value)}
-                className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder-[#52525B] focus:border-[#FACC15] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs text-[#D4D4D8]">Insurance Expiry<span className="text-red-500">*</span></label>
-              <input
-                type="date"
-                value={form.insuranceExpiry}
-                onChange={(e) => updateForm('insuranceExpiry', e.target.value)}
-                className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 text-xs text-white focus:border-[#FACC15] focus:outline-none"
-              />
-            </div>
-            <div>
               <label className="mb-1.5 block text-xs text-[#D4D4D8]">VRT Expiry<span className="text-red-500">*</span></label>
-              <input
-                type="date"
+              <DateInput
                 value={form.vrtExpiry}
-                onChange={(e) => updateForm('vrtExpiry', e.target.value)}
-                className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 text-xs text-white focus:border-[#FACC15] focus:outline-none"
+                onChange={(val) => updateForm('vrtExpiry', val)}
               />
             </div>
             <div>
@@ -338,6 +409,175 @@ export default function AddVehiclePage() {
               />
             </div>
           </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+              Select Document Type<span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <select
+                value={form.complianceDocType}
+                onChange={(e) => {
+                  updateForm('complianceDocType', e.target.value);
+                  setComplianceFile({ file: null, fileName: null });
+                }}
+                className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 pr-9 text-xs text-white focus:border-[#FACC15] focus:outline-none appearance-none cursor-pointer"
+              >
+                <option value="" className="bg-[#18181B] text-[#71717A]">Select...</option>
+                <option value="OPERATOR_LICENSE" className="bg-[#18181B] text-white">Transport Malta LPTV1/LPTV2 Operator Licence</option>
+                <option value="PUBLIC_LIABILITY_INSURANCE" className="bg-[#18181B] text-white">Public Liability Insurance</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#71717A]" />
+            </div>
+          </div>
+
+          {form.complianceDocType === 'OPERATOR_LICENSE' && (
+            <div className="grid grid-cols-2 gap-4 rounded-xl border border-[#27272A] bg-[#0F0F10] p-4">
+              <div>
+                <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+                  Licence Category: LPTV1/LPTV2<span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <select
+                    value={form.operatorLicenceCategory}
+                    onChange={(e) => updateForm('operatorLicenceCategory', e.target.value)}
+                    className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 pr-9 text-xs text-white focus:border-[#FACC15] focus:outline-none appearance-none cursor-pointer"
+                  >
+                    <option value="" className="bg-[#18181B] text-[#71717A]">Select...</option>
+                    <option value="LPTV1" className="bg-[#18181B] text-white">LPTV1</option>
+                    <option value="LPTV2" className="bg-[#18181B] text-white">LPTV2</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#71717A]" />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+                  Operator Licence Number<span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  maxLength={25}
+                  placeholder="Enter Operator Licence Number"
+                  value={form.operatorLicenceNumber}
+                  onChange={(e) =>
+                    updateForm(
+                      'operatorLicenceNumber',
+                      e.target.value.replace(/[^a-zA-Z0-9\-\/]/g, '').toUpperCase().slice(0, 25)
+                    )
+                  }
+                  className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder-[#52525B] placeholder:normal-case uppercase focus:border-[#FACC15] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+                  Issue Date<span className="text-red-500">*</span>
+                </label>
+                <DateInput
+                  value={form.operatorLicenceIssueDate}
+                  onChange={(val) => updateForm('operatorLicenceIssueDate', val)}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+                  Expiry Date<span className="text-red-500">*</span>
+                </label>
+                <DateInput
+                  value={form.operatorLicenceExpiryDate}
+                  onChange={(val) => updateForm('operatorLicenceExpiryDate', val)}
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+                  Electronic Licence Copy<span className="text-red-500">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => complianceFileRef.current?.click()}
+                  className="flex w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[#3F3F46] bg-[#111111] p-4 transition-colors hover:border-[#FACC15]"
+                >
+                  <Upload className="h-5 w-5 text-[#52525B]" />
+                  <span className="text-xs font-medium text-[#D4D4D8]">
+                    {complianceFile.fileName || 'Upload Electronic Licence Copy'}
+                  </span>
+                  <span className="text-[10px] text-[#52525B]">PDF, JPG, PNG — max 15MB</span>
+                  <input
+                    ref={complianceFileRef}
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] ?? null;
+                      if (!file) return;
+                      if (file.size > 15 * 1024 * 1024) {
+                        toast.error('File must be under 15MB');
+                        return;
+                      }
+                      setComplianceFile({ file, fileName: file.name });
+                    }}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {form.complianceDocType === 'PUBLIC_LIABILITY_INSURANCE' && (
+            <div className="grid grid-cols-2 gap-4 rounded-xl border border-[#27272A] bg-[#0F0F10] p-4">
+              <div>
+                <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+                  Insurance Policy #<span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="Enter Policy #"
+                  value={form.insurancePolicy}
+                  onChange={(e) => updateForm('insurancePolicy', e.target.value)}
+                  className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder-[#52525B] focus:border-[#FACC15] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+                  Insurance Provider<span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="Enter Insurance Provider"
+                  value={form.publicLiabilityProvider}
+                  onChange={(e) => updateForm('publicLiabilityProvider', e.target.value)}
+                  className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder-[#52525B] focus:border-[#FACC15] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+                  Issue Date<span className="text-red-500">*</span>
+                </label>
+                <DateInput
+                  value={form.publicLiabilityIssueDate}
+                  onChange={(val) => updateForm('publicLiabilityIssueDate', val)}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+                  Insurance Expiry<span className="text-red-500">*</span>
+                </label>
+                <DateInput
+                  value={form.insuranceExpiry}
+                  onChange={(val) => updateForm('insuranceExpiry', val)}
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="mb-1.5 block text-xs text-[#D4D4D8]">
+                  Coverage Type<span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Public Liability / Passenger Liability"
+                  value={form.publicLiabilityCoverageType}
+                  onChange={(e) => updateForm('publicLiabilityCoverageType', e.target.value)}
+                  className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder-[#52525B] focus:border-[#FACC15] focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Section 3: Current Mileage */}

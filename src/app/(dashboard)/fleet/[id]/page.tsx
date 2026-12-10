@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { fleetService } from '@/services/fleet/fleet.service';
@@ -29,10 +29,12 @@ const statusStyles: Record<string, { bg: string; text: string; label: string }> 
 export default function VehicleDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const vehicleId = params.id as string;
   const [vehicle, setVehicle] = useState<FleetVehicleDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabName>('Details');
+  const [isEditing, setIsEditing] = useState(searchParams.get('edit') === 'true');
 
   useEffect(() => {
     const fetchVehicle = async () => {
@@ -75,7 +77,17 @@ export default function VehicleDetailPage() {
   const renderTab = () => {
     switch (activeTab) {
       case 'Details':
-        return <DetailsTab vehicle={vehicle} />;
+        return (
+          <DetailsTab
+            vehicle={vehicle}
+            isEditing={isEditing}
+            onCancelEdit={() => setIsEditing(false)}
+            onUpdated={(updated) => {
+              setVehicle((prev) => (prev ? { ...prev, ...updated } : updated));
+              setIsEditing(false);
+            }}
+          />
+        );
       case 'Driver':
         return <DriverTab vehicle={vehicle} />;
       case 'Documents':
@@ -102,6 +114,19 @@ export default function VehicleDetailPage() {
             <p className="text-sm text-[#A1A1AA]">{vehicle.make} {vehicle.model}</p>
           </div>
           <div className="flex items-center gap-2">
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('Details');
+                  setIsEditing(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#3F3F46] bg-[#18181B] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:border-[#FFE500] hover:text-[#FFE500]"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit
+              </button>
+            )}
             <span className={`rounded-full px-3 py-1 text-xs font-medium ${style.bg} ${style.text}`}>
               {style.label}
             </span>

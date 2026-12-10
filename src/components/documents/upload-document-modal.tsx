@@ -19,7 +19,11 @@ const docTypesByCategory: Record<DocumentTab, { value: string; label: string }[]
     { value: 'VEHICLE_REGISTRATION', label: 'Vehicle Registration' },
     { value: 'INSURANCE', label: 'Insurance' },
     { value: 'ROADWORTHINESS', label: 'Roadworthiness' },
-    { value: 'VEHICLE_PHOTO_INTERIOR_2', label: 'Interior Photo (additional)' },
+    { value: 'VEHICLE_PHOTO_FRONT', label: 'Front photograph' },
+    { value: 'VEHICLE_PHOTO_BACK', label: 'Rear photograph' },
+    { value: 'VEHICLE_PHOTO_SIDE', label: 'Left-side photograph' },
+    { value: 'VEHICLE_PHOTO_RIGHT_SIDE', label: 'Right-side photograph' },
+    { value: 'VEHICLE_PHOTO_INTERIOR', label: 'Interior photograph' },
   ],
   Driver: [
     { value: 'DRIVING_LICENSE', label: 'Driving License' },

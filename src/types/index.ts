@@ -97,8 +97,8 @@ export enum DocumentType {
   VEHICLE_PHOTO_FRONT = 'VEHICLE_PHOTO_FRONT',
   VEHICLE_PHOTO_BACK = 'VEHICLE_PHOTO_BACK',
   VEHICLE_PHOTO_SIDE = 'VEHICLE_PHOTO_SIDE',
+  VEHICLE_PHOTO_RIGHT_SIDE = 'VEHICLE_PHOTO_RIGHT_SIDE',
   VEHICLE_PHOTO_INTERIOR = 'VEHICLE_PHOTO_INTERIOR',
-  VEHICLE_PHOTO_INTERIOR_2 = 'VEHICLE_PHOTO_INTERIOR_2',
   PROFILE_PHOTO = 'PROFILE_PHOTO',
   ID_CARD = 'ID_CARD',
 }
@@ -256,6 +256,39 @@ export interface FleetVehicleDetail extends FleetVehicle {
   driver?: FleetDriverDetail | null;
   documents?: SupplierDocument[];
   rideCount?: number;
+  insurancePolicyNumber?: string | null;
+  complianceDocType?: 'OPERATOR_LICENSE' | 'PUBLIC_LIABILITY_INSURANCE' | string | null;
+  operatorLicenceCategory?: string | null;
+  operatorLicenceNumber?: string | null;
+  operatorLicenceIssueDate?: string | null;
+  operatorLicenceExpiryDate?: string | null;
+  publicLiabilityPolicyNumber?: string | null;
+  publicLiabilityProvider?: string | null;
+  publicLiabilityIssueDate?: string | null;
+  publicLiabilityExpiryDate?: string | null;
+  publicLiabilityCoverageType?: string | null;
+}
+
+export interface UpdateVehiclePayload {
+  plateNumber?: string;
+  make?: string;
+  model?: string;
+  year?: number;
+  color?: string;
+  type?: string;
+  fuelType?: string;
+  seats?: number;
+  insurancePolicyNumber?: string;
+  complianceDocType?: 'OPERATOR_LICENSE' | 'PUBLIC_LIABILITY_INSURANCE';
+  operatorLicenceCategory?: string;
+  operatorLicenceNumber?: string;
+  operatorLicenceIssueDate?: string;
+  operatorLicenceExpiryDate?: string;
+  publicLiabilityPolicyNumber?: string;
+  publicLiabilityProvider?: string;
+  publicLiabilityIssueDate?: string;
+  publicLiabilityExpiryDate?: string;
+  publicLiabilityCoverageType?: string;
 }
 
 export interface MaintenanceLog {
@@ -607,6 +640,11 @@ export interface SystemDistSegment {
 // Settings interfaces
 export interface CompanyProfile {
   companyName: string;
+  ownerName?: string;
+  representativeRole?: string;
+  dateOfBirth?: string;
+  nationality?: string;
+  countryOfResidence?: string;
   registrationNumber: string;
   vatNumber: string;
   email: string;

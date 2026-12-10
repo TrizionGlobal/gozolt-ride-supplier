@@ -38,7 +38,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { cn, formatDateTime } from '@/lib/utils';
+import { cn, formatOrderDateTime as formatDateTime } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,

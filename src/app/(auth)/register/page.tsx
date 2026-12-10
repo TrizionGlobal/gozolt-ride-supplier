@@ -42,11 +42,15 @@ const STANDARD_REGISTRATION_STEPS = [
 
 
 const defaultStep1: Partial<Step1FormData> = {
+  representativeRole: '',
   companyName: '',
   registrationNo: '',
   vatNumber: '',
   tinNumber: '',
   ownerName: '',
+  dateOfBirth: '',
+  nationality: '',
+  countryOfResidence: '',
   email: '',
   contactPhone: '',
   address: '',
@@ -178,7 +182,7 @@ export default function RegisterPage() {
                     }));
                   }
                 })
-                .catch(() => {});
+                .catch(() => { });
             }
           }
           if (parsed.step3Data) {

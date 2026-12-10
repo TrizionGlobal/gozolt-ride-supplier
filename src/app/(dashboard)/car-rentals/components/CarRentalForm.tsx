@@ -591,7 +591,7 @@ export function CarRentalForm({ initialData }: Props) {
           <div className="md:col-span-3">
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs text-[#D4D4D8]">Base Price Per Day (€)<span className="text-red-500">*</span></label>
-              <span className="text-[10px] text-[#71717A]">Standard daily rental rate (Max €5,000.00)</span>
+              {/* <span className="text-[10px] text-[#71717A]">Standard daily rental rate (Max €5,000.00)</span> */}
             </div>
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#FACC15] font-semibold">€</span>
@@ -603,7 +603,7 @@ export function CarRentalForm({ initialData }: Props) {
                 value={pricePerDay}
                 onChange={e => handlePricePerDayChange(e.target.value)}
                 className="w-full rounded-lg border border-[#3F3F46] bg-[#0A0A0A] pl-8 pr-3 py-2 text-xs text-white placeholder-[#52525B] focus:border-[#FACC15] focus:outline-none transition-colors"
-                placeholder="45.00"
+                placeholder="0.00"
               />
             </div>
           </div>

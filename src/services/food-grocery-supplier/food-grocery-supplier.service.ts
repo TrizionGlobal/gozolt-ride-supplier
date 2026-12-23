@@ -7,6 +7,10 @@ export interface SupplierOrder {
   paymentMethod: string;
   paymentStatus: string;
   subtotal: number;
+  deliveryFee?: number;
+  vatAmount?: number;
+  goCoinsUsed?: number;
+  goCoinsDiscount?: number;
   totalAmount: number;
   pickupPin?: string;
   createdAt: string;

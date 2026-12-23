@@ -593,6 +593,40 @@ export default function RestaurantOrdersPage() {
                   })}
                 </div>
               </div>
+
+              <div className="rounded-xl border border-white/5 bg-[#0A0A0A] p-3 space-y-1.5">
+                <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Price Summary</p>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Items Subtotal (Your Share):</span>
+                  <span className="font-semibold text-white">€{selectedOrder.subtotal.toFixed(2)}</span>
+                </div>
+                {selectedOrder.deliveryFee != null && (
+                  <div className="flex justify-between">
+                    <span className="text-zinc-400">Delivery Fee:</span>
+                    <span className="text-white">€{selectedOrder.deliveryFee.toFixed(2)}</span>
+                  </div>
+                )}
+                {(selectedOrder.vatAmount ?? 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-zinc-400">VAT:</span>
+                    <span className="text-white">€{(selectedOrder.vatAmount ?? 0).toFixed(2)}</span>
+                  </div>
+                )}
+                {(selectedOrder.goCoinsDiscount ?? 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-[#FCD223]">
+                      GoCoins Discount{selectedOrder.goCoinsUsed ? ` (${selectedOrder.goCoinsUsed} coins)` : ''}:
+                    </span>
+                    <span className="font-semibold text-[#FCD223]">
+                      -€{(selectedOrder.goCoinsDiscount ?? 0).toFixed(2)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-white/10 pt-1.5 font-bold">
+                  <span className="text-white">Total Paid:</span>
+                  <span className="text-[#FCD223]">€{selectedOrder.totalAmount.toFixed(2)}</span>
+                </div>
+              </div>
             </div>
           </DialogContent>
         </Dialog>

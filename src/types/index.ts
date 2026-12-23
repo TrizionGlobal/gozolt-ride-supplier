@@ -21,6 +21,8 @@ export enum DriverStatus {
   VEHICLE_ASSIGNED = 'VEHICLE_ASSIGNED',
   ACTIVE = 'ACTIVE',
   SUSPENDED = 'SUSPENDED',
+  PENDING_DELETION = 'PENDING_DELETION',
+  DELETED = 'DELETED',
 }
 
 export enum SupplierStatus {

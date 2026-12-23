@@ -17,6 +17,7 @@ const statusOptions = [
   { label: 'Admin Pending', value: 'SUPPLIER_APPROVED' },
   { label: 'Needs Vehicle', value: 'ADMIN_APPROVED' },
   { label: 'Vehicle Assigned', value: 'VEHICLE_ASSIGNED' },
+  { label: 'Deactivation Requested', value: 'PENDING_DELETION' },
   { label: 'Suspended', value: 'SUSPENDED' },
 ];
 

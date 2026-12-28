@@ -37,6 +37,8 @@ const statusStyles: Record<string, { bg: string; text: string; label: string }> 
   [DriverStatus.VEHICLE_ASSIGNED]: { bg: 'bg-blue-500/20', text: 'text-blue-400', label: 'Vehicle Assigned' },
   [DriverStatus.ACTIVE]: { bg: 'bg-green-500/20', text: 'text-green-400', label: 'Active' },
   [DriverStatus.SUSPENDED]: { bg: 'bg-red-500/20', text: 'text-red-400', label: 'Suspended' },
+  [DriverStatus.PENDING_DELETION]: { bg: 'bg-amber-500/20', text: 'text-amber-400', label: 'Deactivation Requested' },
+  [DriverStatus.DELETED]: { bg: 'bg-zinc-500/20', text: 'text-zinc-400', label: 'Deleted' },
 };
 
 export function DriversTable({
@@ -64,8 +66,12 @@ export function DriversTable({
       if (onRefresh) onRefresh();
       setDriverToDelete(null);
       setIsDeleting(false);
-    } catch (err) {
-      toast.error('Failed to remove driver');
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Failed to remove driver';
+      toast.error(Array.isArray(msg) ? msg.join(', ') : msg);
       setIsDeleting(false);
       setDriverToDelete(null);
     }
@@ -289,6 +295,14 @@ export function DriversTable({
                   Suspend
                 </DropdownMenuItem>
               </>
+            )}
+            {row.status === DriverStatus.PENDING_DELETION && (
+              <DropdownMenuItem
+                onClick={() => router.push('/drivers/settlements')}
+                className="text-amber-400 focus:text-amber-400 focus:bg-[#2A2A2A] cursor-pointer"
+              >
+                Settle Earnings
+              </DropdownMenuItem>
             )}
             <DropdownMenuItem
               onClick={() => router.push(`/drivers/${row.id}`)}

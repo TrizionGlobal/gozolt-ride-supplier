@@ -212,6 +212,55 @@ class FoodGrocerySupplierService {
     return res.data;
   }
 
+  async getIssues(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    issueType?: string;
+  }): Promise<{
+    totalIssues: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    summary: {
+      total: number;
+      missingOrWrong: number;
+      qualityOrDamage: number;
+    };
+    issues: Array<{
+      id: string;
+      orderId: string;
+      orderNumber: string;
+      serviceType: string;
+      orderTotal: number;
+      orderDate: string;
+      customerName: string;
+      customerPhone?: string | null;
+      customerEmail?: string | null;
+      issueType: string;
+      affectedItems: Array<{
+        orderItemId?: string | null;
+        productName: string;
+        quantity: number;
+      }>;
+      description: string;
+      photoUrls: string[];
+      reportedAt: string;
+    }>;
+  }> {
+    const res = await apiClient.get('/food-grocery/supplier/issues', {
+      params: {
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 20,
+        ...(params?.search?.trim() ? { search: params.search.trim() } : {}),
+        ...(params?.issueType && params.issueType !== 'ALL'
+          ? { issueType: params.issueType }
+          : {}),
+      },
+    });
+    return res.data;
+  }
+
   async getAnalytics(range = '30d'): Promise<any> {
     const res = await apiClient.get('/food-grocery/supplier/analytics', {
       params: { range },

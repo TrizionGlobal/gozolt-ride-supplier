@@ -82,6 +82,7 @@ export const ROUTES = {
   RESTAURANTS_OPERATING_HOURS: '/restaurants/operating-hours',
   RESTAURANTS_DELIVERY: '/restaurants/delivery',
   RESTAURANTS_REVIEWS: '/restaurants/reviews',
+  RESTAURANTS_ISSUES: '/restaurants/issues',
   RESTAURANTS_ANALYTICS: '/restaurants/analytics',
   RESTAURANTS_PAYOUTS: '/restaurants/payouts',
   RESTAURANTS_SETTINGS: '/restaurants/settings',
@@ -93,6 +94,7 @@ export const ROUTES = {
   GROCERY_STORES_OPERATING_HOURS: '/grocery-stores/operating-hours',
   GROCERY_STORES_DELIVERY: '/grocery-stores/delivery',
   GROCERY_STORES_REVIEWS: '/grocery-stores/reviews',
+  GROCERY_STORES_ISSUES: '/grocery-stores/issues',
   GROCERY_STORES_ANALYTICS: '/grocery-stores/analytics',
   GROCERY_STORES_PAYOUTS: '/grocery-stores/payouts',
 } as const;
@@ -108,6 +110,7 @@ export const SIDEBAR_ITEMS = [
   { label: 'Reports & Analytics', href: '/restaurants/analytics', icon: BarChart3, module: 'RESTAURANT' },
   { label: 'Operating Hours', href: '/restaurants/operating-hours', icon: Clock, module: 'RESTAURANT' },
   { label: 'Ratings & Reviews', href: '/restaurants/reviews', icon: Star, module: 'RESTAURANT' },
+  { label: 'Reported Issues', href: '/restaurants/issues', icon: ShieldAlert, module: 'RESTAURANT' },
 
   { label: 'Dashboard', href: '/grocery-stores/dashboard', icon: LayoutDashboard, module: 'GROCERY_STORE' },
   { label: 'Product Categories', href: '/grocery-stores/categories', icon: FolderPlus, module: 'GROCERY_STORE' },
@@ -118,6 +121,7 @@ export const SIDEBAR_ITEMS = [
   { label: 'Reports & Analytics', href: '/grocery-stores/analytics', icon: BarChart3, module: 'GROCERY_STORE' },
   { label: 'Operating Hours', href: '/grocery-stores/operating-hours', icon: Clock, module: 'GROCERY_STORE' },
   { label: 'Ratings & Reviews', href: '/grocery-stores/reviews', icon: Star, module: 'GROCERY_STORE' },
+  { label: 'Reported Issues', href: '/grocery-stores/issues', icon: ShieldAlert, module: 'GROCERY_STORE' },
 
 
   { label: 'Dashboard', href: '/airport-transfers/dashboard', icon: LayoutDashboard, module: 'AIRPORT_TRANSFER' },

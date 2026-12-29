@@ -204,7 +204,7 @@ export function Sidebar() {
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center rounded-md bg-[#FACC15]/10 px-2 py-0.5 text-[10px] font-medium text-[#FACC15] ring-1 ring-inset ring-[#FACC15]/20">
-                v1.0.2
+                v1.0.3
               </span>
             </div>
             <span className="text-[10px] text-[#52525B]">Born in Malta, Loved by Europe</span>
